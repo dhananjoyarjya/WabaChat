@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Loader2, Search, UserPlus } from 'lucide-react';
+import {
+  ChevronRight,
+  Crown,
+  Loader2,
+  Search,
+  Sliders,
+  UserCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { apiPost } from '../lib/api';
 import { PLANS, type PlanId } from '../lib/constants';
 import { supabase } from '../lib/supabase';
@@ -9,14 +18,16 @@ import { PlanBadge } from './PlanBadge';
 interface AdminPortalViewProps {
   activeTab: 'Customers' | 'Assign plan' | 'Employees';
   onToast: (msg: string) => void;
+  onGoToTab?: (tab: string) => void;
 }
 
-export function AdminPortalView({ activeTab, onToast }: AdminPortalViewProps) {
+export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalViewProps) {
   const [customers, setCustomers] = useState<Profile[]>([]);
   const [subMap, setSubMap] = useState<Record<string, PlanId>>({});
   const [employees, setEmployees] = useState<Profile[]>([]);
   const [presenceMap, setPresenceMap] = useState<Record<string, EmployeePresence>>({});
   const [loading, setLoading] = useState(true);
+  const [customerSearch, setCustomerSearch] = useState('');
 
   const [newEmpEmail, setNewEmpEmail] = useState('');
   const [creatingEmp, setCreatingEmp] = useState(false);
@@ -129,71 +140,222 @@ export function AdminPortalView({ activeTab, onToast }: AdminPortalViewProps) {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 flex items-center justify-center gap-2 text-sm text-slate-500">
-        <Loader2 className="w-4 h-4 animate-spin" />
+      <div className="wbc-card p-12 flex items-center justify-center gap-2 text-sm text-slate-500">
+        <Loader2 className="w-4 h-4 animate-spin text-[#6e73e8]" />
         <span>Loading admin console...</span>
       </div>
     );
   }
 
+  const paidCustomersCount = customers.filter((c) => {
+    const p = subMap[c.id];
+    return p && p !== 'trial';
+  }).length;
+  const onlineEmployeesCount = employees.filter((e) => presenceMap[e.id]?.online).length;
+
+  const filteredCustomers = customers.filter((c) =>
+    !customerSearch.trim() ? true : c.email.toLowerCase().includes(customerSearch.trim().toLowerCase())
+  );
+
+  const inputCls =
+    'px-4 py-2.5 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]';
+
   return (
     <div className="space-y-6">
-      {activeTab === 'Customers' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              {customers.length} Customers
-            </h2>
+      {/* Atmospheric Admin Overview & 3 Pastel Highlight Tiles */}
+      <section className="wbc-hero-wash rounded-[28px] p-5 sm:p-7 shadow-[0_18px_40px_-20px_rgba(92,98,216,0.4)] space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              Admin Console
+            </h1>
+            <p className="text-xs text-white/85 mt-0.5">
+              Live customer directory, subscription overrides & team presence
+            </p>
           </div>
-          {customers.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">No registered customers yet.</div>
-          ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
-              {customers.map((c) => (
-                <div key={c.id} className="px-6 py-3.5 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100">{c.email}</div>
-                    <div className="text-xs text-slate-500 font-mono-num">
-                      Last seen {new Date(c.last_seen).toLocaleString()}
-                    </div>
-                  </div>
-                  <PlanBadge planId={subMap[c.id] || 'trial'} />
-                </div>
-              ))}
+          {activeTab === 'Customers' && (
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-white/80 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="Search customer email..."
+                className="w-full wbc-glass pl-10 pr-4 py-2 rounded-full text-xs sm:text-sm text-white placeholder:text-white/75 focus:outline-none focus:ring-2 focus:ring-white/60"
+              />
             </div>
           )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <button
+            type="button"
+            onClick={() => onGoToTab?.('Customers')}
+            className={`wbc-tile-apricot rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
+              activeTab === 'Customers' ? 'ring-2 ring-white' : ''
+            }`}
+          >
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-[#111318]">Customers</div>
+              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#111318] mt-0.5">
+                {customers.length}
+              </div>
+            </div>
+            <div className="self-end w-8 h-8 rounded-full bg-[#e6612d] text-white flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onGoToTab?.('Assign plan')}
+            className={`wbc-tile-mint rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
+              activeTab === 'Assign plan' ? 'ring-2 ring-white' : ''
+            }`}
+          >
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-[#111318]">Paid Plans</div>
+              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#111318] mt-0.5">
+                {paidCustomersCount}
+              </div>
+            </div>
+            <div className="self-end w-8 h-8 rounded-full bg-[#159950] text-white flex items-center justify-center">
+              <Crown className="w-4 h-4" />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onGoToTab?.('Employees')}
+            className={`wbc-tile-lavender rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
+              activeTab === 'Employees' ? 'ring-2 ring-white' : ''
+            }`}
+          >
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-[#111318]">Agents</div>
+              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#111318] mt-0.5">
+                {onlineEmployeesCount}/{employees.length}
+              </div>
+            </div>
+            <div className="self-end w-8 h-8 rounded-full bg-[#8b5cf6] text-white flex items-center justify-center">
+              <UserCheck className="w-4 h-4" />
+            </div>
+          </button>
+        </div>
+      </section>
+
+      {activeTab === 'Customers' && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {filteredCustomers.length} Registered Customers
+            </h2>
+          </div>
+          <div className="wbc-card overflow-hidden">
+            {filteredCustomers.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">
+                No registered customers match your filter.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredCustomers.map((c, idx) => {
+                  const tones = [
+                    'bg-[#ffe3dc] text-[#c84321]',
+                    'bg-[#e2ecff] text-[#3a5cd4]',
+                    'bg-[#dcf7e8] text-[#117a41]',
+                    'bg-[#f1e5ff] text-[#7338c9]',
+                  ];
+                  return (
+                    <div
+                      key={c.id}
+                      className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                            tones[idx % tones.length]
+                          }`}
+                        >
+                          {c.email.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                            {c.email}
+                          </div>
+                          <div className="text-xs text-slate-500 font-mono-num">
+                            Last seen {new Date(c.last_seen).toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <PlanBadge planId={subMap[c.id] || 'trial'} />
+                        {onGoToTab && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLookupEmail(c.email);
+                              setFoundCustomer(c);
+                              setLookupError('');
+                              onGoToTab('Assign plan');
+                            }}
+                            aria-label={`Assign plan for ${c.email}`}
+                            className="w-8 h-8 rounded-full bg-[#f2f3f8] dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#111318] hover:text-white transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
       {activeTab === 'Assign plan' && (
-        <div className="space-y-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Find Customer
-            </h2>
-            <form onSubmit={handleLookup} className="flex flex-wrap gap-3">
+        <div className="max-w-3xl mx-auto space-y-5">
+          <div className="wbc-card p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full wbc-tile-apricot text-[#d95b26] flex items-center justify-center">
+                <Search className="w-4 h-4" />
+              </div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Find Customer
+              </h2>
+            </div>
+
+            <form onSubmit={handleLookup} className="flex flex-wrap gap-2.5">
               <input
                 type="email"
                 value={lookupEmail}
                 onChange={(e) => setLookupEmail(e.target.value)}
                 placeholder="Customer email"
                 required
-                className="flex-1 min-w-[220px] px-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className={`flex-1 min-w-[220px] ${inputCls}`}
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] dark:bg-white text-white dark:text-[#111318] text-sm font-semibold cursor-pointer"
               >
                 <Search className="w-4 h-4" />
                 <span>Search</span>
               </button>
             </form>
+
             {lookupError && <p className="text-sm text-rose-600">{lookupError}</p>}
+
             {foundCustomer && (
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {foundCustomer.email}
-                </span>
+              <div className="p-4 rounded-2xl bg-[#f6f7fb] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-[#111318] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                    {foundCustomer.email.slice(0, 2).toUpperCase()}
+                  </div>
+                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                    {foundCustomer.email}
+                  </span>
+                </div>
                 <PlanBadge planId={subMap[foundCustomer.id] || 'trial'} />
               </div>
             )}
@@ -201,16 +363,22 @@ export function AdminPortalView({ activeTab, onToast }: AdminPortalViewProps) {
 
           <form
             onSubmit={handleAssignPlan}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4"
+            className="wbc-card p-6 space-y-4"
           >
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Assign Plan & Custom Storage Override
-            </h3>
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full wbc-tile-mint text-[#149e52] flex items-center justify-center">
+                <Sliders className="w-4 h-4" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Assign Plan & Custom Storage Override
+              </h3>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <select
                 value={assignPlan}
                 onChange={(e) => setAssignPlan(e.target.value as PlanId)}
-                className="px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className={inputCls}
               >
                 {Object.values(PLANS).map((p) => (
                   <option key={p.id} value={p.id}>
@@ -222,7 +390,7 @@ export function AdminPortalView({ activeTab, onToast }: AdminPortalViewProps) {
               <select
                 value={assignDaysMode}
                 onChange={(e) => setAssignDaysMode(e.target.value as '7' | '30' | '365' | 'custom')}
-                className="px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className={inputCls}
               >
                 <option value="7">1 week (7 days)</option>
                 <option value="30">1 month (30 days)</option>
@@ -237,7 +405,7 @@ export function AdminPortalView({ activeTab, onToast }: AdminPortalViewProps) {
                   value={customDays}
                   onChange={(e) => setCustomDays(e.target.value)}
                   placeholder="Custom days"
-                  className="px-3.5 py-2.5 text-sm font-mono-num rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className={`${inputCls} font-mono-num`}
                 />
               )}
 
@@ -247,14 +415,14 @@ export function AdminPortalView({ activeTab, onToast }: AdminPortalViewProps) {
                 value={customGb}
                 onChange={(e) => setCustomGb(e.target.value)}
                 placeholder="Custom storage GB (optional)"
-                className="px-3.5 py-2.5 text-sm font-mono-num rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className={`${inputCls} font-mono-num`}
               />
             </div>
 
             <button
               type="submit"
               disabled={savingPlan || !foundCustomer}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+              className="min-h-[44px] px-6 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1e222e] dark:bg-[#6e73e8] text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
             >
               {savingPlan ? 'Saving...' : 'Save plan'}
             </button>
@@ -263,10 +431,10 @@ export function AdminPortalView({ activeTab, onToast }: AdminPortalViewProps) {
       )}
 
       {activeTab === 'Employees' && (
-        <div className="space-y-4">
+        <div className="max-w-4xl mx-auto space-y-5">
           <form
             onSubmit={handleCreateEmployee}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-wrap gap-3"
+            className="wbc-card p-5 sm:p-6 flex flex-wrap gap-3"
           >
             <input
               type="email"
@@ -274,46 +442,69 @@ export function AdminPortalView({ activeTab, onToast }: AdminPortalViewProps) {
               onChange={(e) => setNewEmpEmail(e.target.value)}
               placeholder="Employee email"
               required
-              className="flex-1 min-w-[220px] px-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              className={`flex-1 min-w-[220px] ${inputCls}`}
             />
             <button
               type="submit"
               disabled={creatingEmp}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               <span>{creatingEmp ? 'Creating...' : 'Create employee'}</span>
             </button>
           </form>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl divide-y divide-slate-200 dark:divide-slate-800">
-            {employees.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">No employees yet.</div>
-            ) : (
-              employees.map((emp) => {
-                const pres = presenceMap[emp.id];
-                return (
-                  <div key={emp.id} className="p-5 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        {emp.email}
-                      </div>
-                      <div className="text-xs text-slate-500 mt-0.5">
-                        Screen: {pres?.current_screen || '—'} · Last offline:{' '}
-                        {pres?.last_offline ? new Date(pres.last_offline).toLocaleString() : '—'}
-                      </div>
-                    </div>
-                    <span
-                      className={`text-xs font-semibold ${
-                        pres?.online ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'
-                      }`}
+          <div className="space-y-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+              Team Presence ({employees.length})
+            </h2>
+            <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+              {employees.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500">No employees yet.</div>
+              ) : (
+                employees.map((emp) => {
+                  const pres = presenceMap[emp.id];
+                  const isOnline = Boolean(pres?.online);
+                  return (
+                    <div
+                      key={emp.id}
+                      className="p-5 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30"
                     >
-                      {pres?.online ? 'Online' : 'Offline'}
-                    </span>
-                  </div>
-                );
-              })
-            )}
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="relative">
+                          <div className="w-10 h-10 rounded-full wbc-tile-lavender text-[#7c3aed] flex items-center justify-center text-xs font-bold">
+                            {emp.email.slice(0, 2).toUpperCase()}
+                          </div>
+                          <span
+                            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#141722] ${
+                              isOnline ? 'bg-emerald-500' : 'bg-slate-300'
+                            }`}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                            {emp.email}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5 font-mono-num">
+                            Screen: {pres?.current_screen || '—'} · Last offline:{' '}
+                            {pres?.last_offline ? new Date(pres.last_offline).toLocaleString() : '—'}
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-bold ${
+                          isOnline
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {isOnline ? 'Online' : 'Offline'}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
       )}

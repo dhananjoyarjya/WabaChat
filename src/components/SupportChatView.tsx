@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Send, Loader2 } from 'lucide-react';
+import { Headphones, Loader2, MessageCircle, Send } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Profile, SupportMessage, SupportSession } from '../types';
 
@@ -140,99 +140,159 @@ export function SupportChatView({ profile, onToast }: SupportChatViewProps) {
     }
   }
 
+  const statusKey = session?.status === 'active' ? 'Live' : session?.status === 'waiting' ? 'Queued' : 'Ready';
+  const cardGradient =
+    session?.status === 'active'
+      ? 'wbc-grad-ocean'
+      : session?.status === 'waiting'
+      ? 'wbc-grad-coral'
+      : 'wbc-grad-violet';
+
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+    <div className="max-w-4xl mx-auto space-y-4">
+      {/* Apple Inbox White Header & Obsidian Status Segmented Control */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Live Support Chat
-          </h2>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#111318] dark:text-white">
+            Support Inbox
+          </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {session?.status === 'active'
-              ? `Connected to ${session.employee_name || 'Agent'}`
-              : session?.status === 'waiting'
-              ? 'Waiting for an available agent'
-              : 'Send a message to connect with WabaChat support'}
+            Real-time direct connection to WabaChat specialists
           </p>
         </div>
-        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          {session?.status === 'active' ? 'Live' : session?.status === 'waiting' ? 'Queued' : 'Ready'}
-        </span>
+
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#f2f3f8] dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+          {(['Live', 'Queued', 'Ready'] as const).map((label) => {
+            const active = statusKey === label;
+            return (
+              <span
+                key={label}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#111318] text-white dark:bg-white dark:text-[#111318] shadow-xs'
+                    : 'text-slate-400 dark:text-slate-500'
+                }`}
+              >
+                {label}
+              </span>
+            );
+          })}
+        </div>
       </div>
 
-      <div ref={listRef} className="h-96 overflow-y-auto p-5 space-y-3 bg-slate-50/50 dark:bg-slate-950/40">
-        {loading ? (
-          <div className="flex items-center justify-center h-full text-slate-400 text-sm gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Loading conversation...</span>
-          </div>
-        ) : (
-          <>
-            {messages.length === 0 && (
-              <div className="text-center py-12 text-sm text-slate-500 dark:text-slate-400">
-                Start a conversation below. An agent will accept your request in real time.
+      {/* Signature Gradient Support Card (Matching Reference Center Screen) */}
+      <div className={`${cardGradient} rounded-[24px] p-5 text-white shadow-md`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-full bg-white/25 backdrop-blur-sm flex items-center justify-center shrink-0">
+              <Headphones className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="text-base font-bold">
+                {session?.status === 'active'
+                  ? session.employee_name || 'Support Specialist'
+                  : session?.status === 'waiting'
+                  ? 'Connecting to an agent'
+                  : 'Start a live support conversation'}
               </div>
-            )}
+              <div className="text-xs text-white/85 mt-0.5">
+                {session?.status === 'active'
+                  ? `Session #${session.id.slice(0, 8)} · Connected`
+                  : session?.status === 'waiting'
+                  ? 'Kindly wait while the next available specialist accepts'
+                  : 'Send a message below to open a live ticket'}
+              </div>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-white text-[#111318] text-[11px] font-bold shrink-0">
+            {statusKey}
+          </span>
+        </div>
+      </div>
 
-            {messages.map((m) => {
-              const isMe = m.sender_id === profile.id;
-              return (
-                <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                  <div
-                    className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm ${
-                      isMe
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100'
-                    }`}
-                  >
-                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+      {/* Crisp Thread & Composer */}
+      <div className="wbc-card overflow-hidden">
+        <div
+          ref={listRef}
+          className="h-[390px] sm:h-[430px] overflow-y-auto p-5 space-y-3 bg-[#f7f8fc] dark:bg-slate-950/40"
+        >
+          {loading ? (
+            <div className="flex items-center justify-center h-full text-slate-400 text-sm gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-[#6e73e8]" />
+              <span>Loading conversation...</span>
+            </div>
+          ) : (
+            <>
+              {messages.length === 0 && (
+                <div className="text-center py-16 text-sm text-slate-500 dark:text-slate-400 space-y-2">
+                  <MessageCircle className="w-7 h-7 mx-auto opacity-45" />
+                  <p>Start a conversation below. An agent will accept your request in real time.</p>
+                </div>
+              )}
+
+              {messages.map((m) => {
+                const isMe = m.sender_id === profile.id;
+                return (
+                  <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                     <div
-                      className={`mt-1 text-[11px] font-mono-num ${
-                        isMe ? 'text-emerald-100' : 'text-slate-400'
+                      className={`max-w-[78%] rounded-[20px] px-4 py-2.5 text-sm shadow-xs ${
+                        isMe
+                          ? 'bg-[#111318] text-white dark:bg-[#6e73e8]'
+                          : 'bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-100'
                       }`}
                     >
-                      {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      <p className="whitespace-pre-wrap break-words leading-relaxed">{m.body}</p>
+                      <div
+                        className={`mt-1 text-[10px] font-mono-num ${
+                          isMe ? 'text-white/65' : 'text-slate-400'
+                        }`}
+                      >
+                        {new Date(m.created_at).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </div>
                     </div>
                   </div>
+                );
+              })}
+
+              {session?.status === 'waiting' && (
+                <div className="text-center text-xs text-slate-500 dark:text-slate-400 py-2">
+                  Kindly wait, we are connecting you to an available agent.
                 </div>
-              );
-            })}
+              )}
 
-            {session?.status === 'waiting' && (
-              <div className="text-center text-xs text-slate-500 dark:text-slate-400 py-2">
-                Kindly wait, we are connecting you to an available agent.
-              </div>
-            )}
+              {session?.status === 'active' && (
+                <div className="text-center text-xs font-semibold text-emerald-700 dark:text-emerald-400 py-2">
+                  You have connected to {session.employee_name || 'an agent'}.
+                </div>
+              )}
+            </>
+          )}
+        </div>
 
-            {session?.status === 'active' && (
-              <div className="text-center text-xs text-emerald-700 dark:text-emerald-400 py-2">
-                You have connected to {session.employee_name || 'an agent'}.
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      <form
-        onSubmit={handleSend}
-        className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-3 bg-white dark:bg-slate-900"
-      >
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Type your message..."
-          className="flex-1 px-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-        />
-        <button
-          type="submit"
-          disabled={sending || !input.trim()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+        <form
+          onSubmit={handleSend}
+          className="p-3.5 sm:p-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2.5 bg-white dark:bg-[#141722]"
         >
-          {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-          <span>Send</span>
-        </button>
-      </form>
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Type your message..."
+            className="flex-1 px-4 py-3 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]"
+          />
+          <button
+            type="submit"
+            disabled={sending || !input.trim()}
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1f232e] dark:bg-[#6e73e8] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            <span>Send</span>
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

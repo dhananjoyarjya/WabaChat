@@ -1,3 +1,5 @@
+import { ShieldCheck } from 'lucide-react';
+
 export function TermsView() {
   const rules = [
     'Accounts with no login for 30 consecutive days have stored files and media deleted automatically.',
@@ -9,20 +11,31 @@ export function TermsView() {
   ];
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
-      <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
-        Terms and Data Retention Policy
-      </h2>
-      <ul className="space-y-3 text-sm text-slate-700 dark:text-slate-300">
+    <div className="max-w-4xl mx-auto space-y-4">
+      <div className="wbc-hero-wash rounded-[26px] p-6 text-white shadow-md flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-2xl wbc-glass flex items-center justify-center shrink-0">
+          <ShieldCheck className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight">
+            Terms and Data Retention Policy
+          </h1>
+          <p className="text-xs text-white/85 mt-0.5">
+            Storage retention, add-on validity, and Meta Cloud compliance rules
+          </p>
+        </div>
+      </div>
+
+      <div className="wbc-card overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
         {rules.map((rule, idx) => (
-          <li key={idx} className="flex items-start gap-3 pb-3 border-b last:border-b-0 border-slate-100 dark:border-slate-800">
-            <span className="font-mono-num text-xs font-semibold text-slate-400 pt-0.5">
-              {String(idx + 1).padStart(2, '0')}.
+          <div key={idx} className="px-5 py-4 flex items-start gap-3.5 text-sm text-slate-700 dark:text-slate-300">
+            <span className="w-7 h-7 rounded-full bg-[#f2f3f8] dark:bg-slate-800 font-mono-num text-xs font-bold text-[#111318] dark:text-white flex items-center justify-center shrink-0">
+              {String(idx + 1).padStart(2, '0')}
             </span>
-            <span>{rule}</span>
-          </li>
+            <span className="pt-1 leading-relaxed">{rule}</span>
+          </div>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }

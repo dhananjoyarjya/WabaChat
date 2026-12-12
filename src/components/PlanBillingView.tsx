@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
-import { HardDrive, ArrowUpRight, Trash2, AlertTriangle, X, Loader2 } from 'lucide-react';
-import { PLANS, type PlanId } from '../lib/constants';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  ChevronRight,
+  HardDrive,
+  Layers,
+  Loader2,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { apiPost } from '../lib/api';
+import { PLANS, type PlanId } from '../lib/constants';
 import { supabase } from '../lib/supabase';
 import type { Profile, StorageState, Subscription } from '../types';
 import { PlanBadge } from './PlanBadge';
@@ -141,61 +151,73 @@ export function PlanBillingView({
     pro: 'pro',
   };
 
+  const initials = (profile.full_name || profile.email).slice(0, 2).toUpperCase();
+
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <PlanBadge planId={pid} />
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              <span>{plan.audience}</span>
-              <span aria-hidden="true" className="mx-1.5">·</span>
-              <span className="font-mono-num">
-                Expires {subscription?.expires_at ? new Date(subscription.expires_at).toLocaleDateString() : '—'}
-              </span>
+      {/* Atmospheric Account / Plan Profile Header (Inspired by Reference Right Screen) */}
+      <section className="wbc-hero-wash rounded-[28px] p-6 sm:p-8 text-white shadow-[0_18px_40px_-20px_rgba(92,98,216,0.42)] space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-full bg-white/25 backdrop-blur-md flex items-center justify-center text-lg font-extrabold ring-2 ring-white/40">
+              {initials}
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                  {profile.full_name || profile.email.split('@')[0]}
+                </h1>
+                <PlanBadge planId={pid} />
+              </div>
+              <p className="text-xs text-white/85 mt-1">
+                <span>{profile.email}</span>
+                <span aria-hidden="true" className="mx-1.5">·</span>
+                <span className="font-mono-num">
+                  Expires {subscription?.expires_at ? new Date(subscription.expires_at).toLocaleDateString() : '—'}
+                </span>
+              </p>
             </div>
           </div>
-          <div className="text-right font-mono-num">
-            <span className="text-xl font-bold text-slate-900 dark:text-slate-100">
+
+          <div className="text-left sm:text-right font-mono-num wbc-glass px-4 py-2.5 rounded-2xl">
+            <div className="text-xl font-extrabold">
               ₹{plan.priceInr.toLocaleString('en-IN')}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400"> / month</span>
+            </div>
+            <div className="text-[11px] text-white/80">per month · {plan.audience}</div>
           </div>
         </div>
 
-        <div className="py-6">
-          <div className="flex items-baseline justify-between mb-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-              <HardDrive className="w-4 h-4 text-slate-400" />
+        {/* Frosted Storage Vault Meter */}
+        <div className="wbc-glass rounded-2xl p-4 sm:p-5 space-y-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold">
+              <HardDrive className="w-4 h-4 text-white/90" />
               <span className="tabular-nums">
                 {storage.usedGb.toFixed(2)} GB of {storage.totalGb} GB used
               </span>
             </div>
-            <span className="text-xs font-mono-num text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-mono-num text-white/85">
               Remaining {Math.max(0, storage.totalGb - storage.usedGb).toFixed(2)} GB
             </span>
           </div>
 
-          <div className="h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div className="h-3 rounded-full bg-white/25 overflow-hidden">
             <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{
-                width: `${pct}%`,
-                background: `linear-gradient(90deg, ${plan.colorFrom}, ${plan.colorTo})`,
-              }}
+              className="h-full rounded-full transition-all duration-300 bg-white"
+              style={{ width: `${pct}%` }}
             />
           </div>
 
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-white/80">
             Base plan vault: {storage.baseGb} GB
             {storage.addonGb > 0 ? ` · Active 1-month add-ons: +${storage.addonGb} GB` : ''}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => setModalMode('upgrade')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1e222e] text-white text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
           >
             <span>Upgrade plan</span>
             <ArrowUpRight className="w-4 h-4" />
@@ -204,41 +226,81 @@ export function PlanBillingView({
           {isPro && (
             <button
               onClick={() => setModalMode('addon')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl wbc-glass text-white hover:bg-white/30 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Buy extra storage</span>
             </button>
           )}
+        </div>
+      </section>
+
+      {/* iOS-Style Grouped Section: Account Actions */}
+      <div className="space-y-2">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+          Account & Storage Controls
+        </h2>
+        <div className="wbc-card overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+          <button
+            type="button"
+            onClick={() => setModalMode('upgrade')}
+            className="w-full px-5 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3.5">
+              <div className="w-9 h-9 rounded-full bg-[#f2f3f8] dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200">
+                <Layers className="w-4 h-4" />
+              </div>
+              <div className="text-left">
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  Compare & Switch Subscription Tier
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Instant Razorpay activation from Bronze to Grand Master
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
 
           <button
+            type="button"
             onClick={() => setModalMode('delete')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="w-full px-5 py-4 flex items-center justify-between gap-4 hover:bg-rose-50/50 dark:hover:bg-rose-950/20 transition-colors cursor-pointer"
           >
-            <Trash2 className="w-4 h-4" />
-            <span>Delete all data</span>
+            <div className="flex items-center gap-3.5">
+              <div className="w-9 h-9 rounded-full bg-rose-50 dark:bg-rose-950/40 flex items-center justify-center text-rose-600 dark:text-rose-400">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div className="text-left">
+                <div className="text-sm font-bold text-rose-600 dark:text-rose-400">
+                  Delete all stored media & messages
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  Frees vault space while keeping login and active plan intact
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-rose-400 shrink-0" />
           </button>
         </div>
       </div>
 
-      {/* Plan Matrix */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            Available WabaChat Tiers
-          </h3>
-        </div>
-        <div className="divide-y divide-slate-200 dark:divide-slate-800">
+      {/* Grouped WabaChat Tiers Matrix */}
+      <div className="space-y-2">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+          Available WabaChat Tiers
+        </h2>
+        <div className="wbc-card overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
           {Object.values(PLANS).map((tier) => {
             const isCurrent = tier.id === pid;
             return (
               <div
                 key={tier.id}
-                className="px-6 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30"
+                className="px-5 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
                     <PlanBadge planId={tier.id} />
-                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                       {tier.audience}
                     </span>
                   </div>
@@ -246,7 +308,7 @@ export function PlanBillingView({
                 </div>
                 <div className="flex items-center gap-4">
                   <div className="text-right font-mono-num">
-                    <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
                       ₹{tier.priceInr.toLocaleString('en-IN')}
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -257,10 +319,10 @@ export function PlanBillingView({
                     <button
                       disabled={busy || isCurrent}
                       onClick={() => startCheckout({ plan: tier.id })}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                         isCurrent
                           ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-default'
-                          : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90'
+                          : 'bg-[#111318] dark:bg-white text-white dark:text-[#111318] hover:opacity-90'
                       }`}
                     >
                       {isCurrent ? 'Current plan' : 'Select'}
@@ -276,24 +338,29 @@ export function PlanBillingView({
       {/* Modal Overlay */}
       {modalMode !== 'none' && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget && !busy) setModalMode('none');
           }}
         >
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                {modalMode === 'upgrade' && 'Upgrade WabaChat Plan'}
-                {modalMode === 'addon' && 'Add Extra Storage (1 Month)'}
-                {modalMode === 'full' && 'Storage Limit Reached'}
-                {modalMode === 'delete' && 'Delete All Stored Data?'}
-              </h3>
+          <div className="w-full max-w-md wbc-card p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-[#eef0fd] text-[#555bd6] flex items-center justify-center">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                  {modalMode === 'upgrade' && 'Upgrade WabaChat Plan'}
+                  {modalMode === 'addon' && 'Add Extra Storage (1 Month)'}
+                  {modalMode === 'full' && 'Storage Limit Reached'}
+                  {modalMode === 'delete' && 'Delete All Stored Data?'}
+                </h3>
+              </div>
               <button
                 onClick={() => setModalMode('none')}
                 disabled={busy}
                 aria-label="Close modal"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -313,10 +380,10 @@ export function PlanBillingView({
                         key={p.id}
                         disabled={busy}
                         onClick={() => startCheckout({ plan: p.id })}
-                        className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
+                        className={`w-full flex items-center justify-between px-4 py-3.5 rounded-2xl text-sm font-semibold border transition-colors cursor-pointer ${
                           recommended
-                            ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
-                            : 'bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            ? 'bg-[#111318] text-white border-[#111318] dark:bg-[#6e73e8] dark:border-[#6e73e8]'
+                            : 'bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                       >
                         <span>{p.name}</span>
@@ -339,7 +406,7 @@ export function PlanBillingView({
                 <button
                   disabled={busy}
                   onClick={() => startCheckout({ addon_gb: 100 })}
-                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
+                  className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-[#111318] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
                 >
                   <span>+100 GB Storage Pack</span>
                   <span className="font-mono-num">₹3,000 / 1 mo</span>
@@ -347,7 +414,7 @@ export function PlanBillingView({
                 <button
                   disabled={busy}
                   onClick={() => startCheckout({ addon_gb: 200 })}
-                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-sm font-semibold cursor-pointer"
+                  className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-[#f6f7fb] dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 text-sm font-semibold cursor-pointer"
                 >
                   <span>+200 GB Storage Pack</span>
                   <span className="font-mono-num">₹6,000 / 1 mo</span>
@@ -357,7 +424,7 @@ export function PlanBillingView({
 
             {modalMode === 'full' && (
               <div className="space-y-4">
-                <div className="flex items-start gap-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm">
+                <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm">
                   <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
                   <p>
                     Your storage quota is 100% full.{' '}
@@ -365,25 +432,25 @@ export function PlanBillingView({
                     or delete stored data to continue archiving media.
                   </p>
                 </div>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2.5">
                   {isPro ? (
                     <button
                       onClick={() => setModalMode('addon')}
-                      className="w-full px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold cursor-pointer"
+                      className="w-full px-4 py-3 rounded-2xl bg-[#111318] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
                     >
                       Buy extra storage
                     </button>
                   ) : (
                     <button
                       onClick={() => setModalMode('upgrade')}
-                      className="w-full px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold cursor-pointer"
+                      className="w-full px-4 py-3 rounded-2xl bg-[#111318] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
                     >
                       Upgrade plan
                     </button>
                   )}
                   <button
                     onClick={() => setModalMode('delete')}
-                    className="w-full px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold cursor-pointer"
+                    className="w-full px-4 py-3 rounded-2xl bg-rose-600 text-white text-sm font-semibold cursor-pointer"
                   >
                     Delete all stored data
                   </button>
@@ -399,7 +466,7 @@ export function PlanBillingView({
                 <button
                   disabled={busy}
                   onClick={handleDeleteAll}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {busy && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Yes, delete all stored data</span>

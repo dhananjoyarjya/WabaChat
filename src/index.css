@@ -6,12 +6,24 @@
     --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-body: 'DM Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --wbc-canvas: #f5f6fb;
+    --wbc-surface: #ffffff;
+    --wbc-obsidian: #111318;
+    --wbc-indigo: #6e73e8;
+    --wbc-lavender: #9b8cf2;
   }
 
   body {
     font-family: var(--font-body);
+    background-color: var(--wbc-canvas);
+    color: #111318;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark body {
+    background-color: #0b0d14;
+    color: #f8fafc;
   }
 
   h1, h2, h3, h4 {
@@ -27,6 +39,71 @@
 .font-mono-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Atmospheric Apple-Inbox Lavender / Periwinkle Wash */
+.wbc-hero-wash {
+  background: linear-gradient(175deg, #686ee6 0%, #9287ef 46%, #dad7fa 86%, #f5f6fb 100%);
+}
+
+.dark .wbc-hero-wash {
+  background: linear-gradient(175deg, #2b2f6c 0%, #3d3575 46%, #181b2c 88%, #0b0d14 100%);
+}
+
+/* Soft floating white Apple surface */
+.wbc-card {
+  background-color: #ffffff;
+  border-radius: 24px;
+  border: 1px solid rgba(226, 230, 243, 0.9);
+  box-shadow: 0 12px 32px -14px rgba(32, 36, 72, 0.08);
+}
+
+.dark .wbc-card {
+  background-color: #141722;
+  border-color: rgba(45, 51, 74, 0.85);
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.45);
+}
+
+/* Frosted glass control inside atmospheric headers */
+.wbc-glass {
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Signature Inbox Gradient Cards */
+.wbc-grad-coral {
+  background: linear-gradient(135deg, #ff6b8b 0%, #fb8a7a 52%, #f4a482 100%);
+}
+
+.wbc-grad-ocean {
+  background: linear-gradient(135deg, #698ef5 0%, #5bb5db 52%, #5ecbb3 100%);
+}
+
+.wbc-grad-violet {
+  background: linear-gradient(135deg, #7e9df9 0%, #a77df5 52%, #e978e3 100%);
+}
+
+/* Pastel Hub Highlight Tiles */
+.wbc-tile-apricot {
+  background: linear-gradient(145deg, #fff1e8 0%, #ffd8c2 100%);
+}
+
+.wbc-tile-mint {
+  background: linear-gradient(145deg, #e7faee 0%, #c1efd3 100%);
+}
+
+.wbc-tile-lavender {
+  background: linear-gradient(145deg, #f5eaff 0%, #e4c9fc 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {

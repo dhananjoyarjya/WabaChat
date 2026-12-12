@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import {
+  CreditCard,
+  FileText,
+  Home,
+  Loader2,
+  LogOut,
+  MessageCircle,
+  Search,
+  Sparkles,
+  UserCheck,
+  UserCog,
+  Users,
+} from 'lucide-react';
 import { AdminPortalView } from './components/AdminPortalView';
 import { AiAgentView } from './components/AiAgentView';
 import { EmployeePortalView } from './components/EmployeePortalView';
@@ -14,6 +26,48 @@ import { PLANS, WABACHAT_LOGO, type PlanId } from './lib/constants';
 import { initOptionalAnalytics, subscribeForegroundPush } from './lib/firebaseMessaging';
 import { supabase } from './lib/supabase';
 import type { HealthStatus, Profile, StorageState, Subscription } from './types';
+
+function NavIcon({ name, active }: { name: string; active: boolean }) {
+  const cls = `w-4 h-4 shrink-0 ${active ? 'stroke-[2.3]' : 'stroke-[1.9]'}`;
+  switch (name) {
+    case 'Home':
+      return <Home className={cls} />;
+    case 'Chat with Us':
+    case 'Messages':
+      return <MessageCircle className={cls} />;
+    case 'My Plan':
+      return <CreditCard className={cls} />;
+    case 'AI':
+      return <Sparkles className={cls} />;
+    case 'Terms':
+      return <FileText className={cls} />;
+    case 'Customer lookup':
+      return <Search className={cls} />;
+    case 'Customers':
+      return <Users className={cls} />;
+    case 'Assign plan':
+      return <UserCog className={cls} />;
+    case 'Employees':
+      return <UserCheck className={cls} />;
+    default:
+      return <Home className={cls} />;
+  }
+}
+
+function shortMobileLabel(name: string) {
+  switch (name) {
+    case 'Chat with Us':
+      return 'Chat';
+    case 'My Plan':
+      return 'Plan';
+    case 'Customer lookup':
+      return 'Lookup';
+    case 'Assign plan':
+      return 'Assign';
+    default:
+      return name;
+  }
+}
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -191,9 +245,11 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-500 text-sm gap-2">
-        <Loader2 className="w-4 h-4 animate-spin" />
-        <span>Connecting to WabaChat...</span>
+      <div className="min-h-screen wbc-hero-wash flex items-center justify-center p-6">
+        <div className="wbc-card px-6 py-4 flex items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
+          <Loader2 className="w-4 h-4 animate-spin text-[#6e73e8]" />
+          <span>Connecting to WabaChat...</span>
+        </div>
       </div>
     );
   }
@@ -220,71 +276,74 @@ export default function App() {
       : ['Home', 'Chat with Us', 'My Plan', 'AI', 'Terms'];
 
   const currentTab = navItems.includes(tab) ? tab : navItems[0];
+  const isInboxScreen = currentTab === 'Chat with Us' || currentTab === 'Messages';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Three-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Brand Title */}
+    <div
+      className={`min-h-screen flex flex-col pb-24 md:pb-10 transition-colors ${
+        isInboxScreen
+          ? 'bg-white dark:bg-[#0b0d14]'
+          : 'bg-[#f5f6fb] dark:bg-[#0b0d14]'
+      }`}
+    >
+      {/* Desktop Top Navigation Bar (Clean Apple Inbox / Capsule Shell) */}
+      <header className="sticky top-0 z-30 bg-white/88 dark:bg-[#11131d]/90 backdrop-blur-xl border-b border-slate-200/75 dark:border-slate-800/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4">
+          {/* Zone 1: Brand */}
           <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
             <img
               src={WABACHAT_LOGO}
               alt="WabaChat"
               referrerPolicy="no-referrer"
-              className="w-7 h-7 rounded-lg object-cover"
+              className="w-7 h-7 md:w-8 md:h-8 rounded-xl object-cover shadow-xs"
             />
-            <span className="text-base font-extrabold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
+            <span className="text-base font-extrabold tracking-tight text-[#111318] dark:text-white whitespace-nowrap shrink-0">
               WabaChat
             </span>
           </div>
 
-          {/* Zone 2: Single-line Navigation Links */}
-          <nav className="flex items-center gap-6 overflow-x-auto no-scrollbar">
+          {/* Zone 2: Desktop Navigation Capsules */}
+          <nav
+            aria-label="Workspace navigation"
+            className="hidden md:flex items-center gap-1 p-1 rounded-full bg-[#f2f3f8] dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800"
+          >
             {navItems.map((item) => {
               const active = item === currentTab;
               return (
                 <button
                   key={item}
                   onClick={() => setTab(item)}
-                  className={`py-1 text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     active
-                      ? 'border-emerald-600 text-slate-900 dark:text-slate-100'
-                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      ? 'bg-[#111318] text-white shadow-xs dark:bg-white dark:text-[#111318]'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-[#111318] dark:hover:text-white'
                   }`}
                 >
-                  {item}
+                  <NavIcon name={item} active={active} />
+                  <span>{item}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Sign out action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden lg:inline text-xs font-medium text-slate-500 dark:text-slate-400 max-w-[180px] truncate">
+              {profile.email}
+            </span>
             <button
               onClick={handleSignOut}
-              className="px-4 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
-              Sign out
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign out</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              {currentTab}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              <span>{profile.email}</span>
-              <span aria-hidden="true" className="mx-1.5">·</span>
-              <span className="capitalize">{profile.role} workspace</span>
-            </p>
-          </div>
-        </div>
-
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 pb-4">
         {profile.role === 'customer' && (
           <>
             {currentTab === 'Home' && (
@@ -336,18 +395,49 @@ export default function App() {
           <AdminPortalView
             activeTab={currentTab as 'Customers' | 'Assign plan' | 'Employees'}
             onToast={showToast}
+            onGoToTab={setTab}
           />
         )}
       </main>
 
+      {/* Mobile Bottom Floating Obsidian Dock (Single-line compact height < 15%) */}
+      <nav
+        aria-label="Mobile dock navigation"
+        className="md:hidden fixed bottom-3 left-3 right-3 z-40 rounded-[28px] bg-white/95 dark:bg-[#141722]/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-[0_12px_36px_-10px_rgba(17,19,24,0.22)] px-2 py-1.5"
+      >
+        <div className="flex items-center justify-around gap-1">
+          {navItems.map((item) => {
+            const active = item === currentTab;
+            return (
+              <button
+                key={item}
+                onClick={() => setTab(item)}
+                className={`min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#111318] text-white dark:bg-white dark:text-[#111318] shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <NavIcon name={item} active={active} />
+                {active && (
+                  <span className="truncate max-w-[74px] text-[11px] font-bold">
+                    {shortMobileLabel(item)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
       {toast && (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg"
+          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-[#111318] dark:bg-white text-white dark:text-[#111318] text-xs font-semibold shadow-xl max-w-[90vw] text-center"
         >
           {toast}
         </div>
       )}
     </div>
   );
-      }
+}

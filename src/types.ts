@@ -37,6 +37,7 @@ export interface SupportSession {
   employee_name: string | null;
   status: 'waiting' | 'active' | 'closed';
   created_at: string;
+  updated_at?: string;
 }
 
 export interface SupportMessage {
