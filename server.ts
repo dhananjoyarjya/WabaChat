@@ -707,6 +707,329 @@ async function startServer() {
     res.json({ received: true });
   });
 
+  // Public Meta Embedded Signup App ID / Config ID (never exposes META_APP_SECRET)
+  app.get('/api/whatsapp/meta-config', requireUser, (_req, res) => {
+    res.json({
+      appId: process.env.META_APP_ID || '',
+      configId: process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || '',
+    });
+  });
+
+  // Interakt-style 1-click Meta Embedded Signup exchange + auto webhook subscription
+  app.post('/api/whatsapp/embedded-signup', requireUser, async (req: AuthedRequest, res) => {
+    const appId = process.env.META_APP_ID || '';
+    const appSecret = process.env.META_APP_SECRET || '';
+    if (!appId || !appSecret) {
+      res.status(503).json({
+        error: 'Meta Embedded Signup is not configured yet. Use New Number Registration or Direct Connect.',
+      });
+      return;
+    }
+
+    const { code, waba_id, phone_number_id } = req.body as {
+      code?: string;
+      waba_id?: string;
+      phone_number_id?: string;
+    };
+
+    if (!code || typeof code !== 'string') {
+      res.status(400).json({ error: 'Authorization code from Meta is required.' });
+      return;
+    }
+
+    const tokenUrl = new URL('https://graph.facebook.com/v21.0/oauth/access_token');
+    tokenUrl.searchParams.set('client_id', appId);
+    tokenUrl.searchParams.set('client_secret', appSecret);
+    tokenUrl.searchParams.set('code', code.trim());
+
+    const tokenRes = await fetch(tokenUrl.toString());
+    const tokenJson = (await tokenRes.json()) as {
+      access_token?: string;
+      error?: { message?: string };
+    };
+    if (!tokenRes.ok || !tokenJson.access_token) {
+      res.status(400).json({
+        error: tokenJson.error?.message || 'Could not exchange Meta signup code for an access token.',
+      });
+      return;
+    }
+
+    const accessToken = tokenJson.access_token;
+    let resolvedWabaId = typeof waba_id === 'string' && /^\d{5,30}$/.test(waba_id.trim()) ? waba_id.trim() : '';
+    let resolvedPhoneId =
+      typeof phone_number_id === 'string' && /^\d{5,30}$/.test(phone_number_id.trim())
+        ? phone_number_id.trim()
+        : '';
+
+    // Discover shared WABA & phone number from debug_token granular_scopes if not passed directly
+    if (!resolvedWabaId) {
+      const dbgUrl = new URL('https://graph.facebook.com/v21.0/debug_token');
+      dbgUrl.searchParams.set('input_token', accessToken);
+      dbgUrl.searchParams.set('access_token', `${appId}|${appSecret}`);
+      const dbgRes = await fetch(dbgUrl.toString());
+      const dbgJson = (await dbgRes.json()) as {
+        data?: {
+          granular_scopes?: Array<{ scope?: string; target_ids?: string[] }>;
+        };
+      };
+      const wabaScope = dbgJson.data?.granular_scopes?.find(
+        (s) => s.scope === 'whatsapp_business_management' && s.target_ids?.length
+      );
+      if (wabaScope?.target_ids?.[0] && /^\d{5,30}$/.test(wabaScope.target_ids[0])) {
+        resolvedWabaId = wabaScope.target_ids[0];
+      }
+    }
+
+    if (!resolvedWabaId) {
+      res.status(400).json({ error: 'No WhatsApp Business Account was shared during Meta signup.' });
+      return;
+    }
+
+    // Auto-subscribe WABA to this app webhook
+    await fetch(`https://graph.facebook.com/v21.0/${resolvedWabaId}/subscribed_apps`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }).catch(() => {});
+
+    let displayPhone = '';
+    let businessName = '';
+
+    if (!resolvedPhoneId) {
+      const phonesRes = await fetch(
+        `https://graph.facebook.com/v21.0/${resolvedWabaId}/phone_numbers?fields=id,display_phone_number,verified_name`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      const phonesJson = (await phonesRes.json()) as {
+        data?: Array<{ id: string; display_phone_number?: string; verified_name?: string }>;
+      };
+      const first = phonesJson.data?.[0];
+      if (first?.id && /^\d{5,30}$/.test(first.id)) {
+        resolvedPhoneId = first.id;
+        displayPhone = first.display_phone_number || '';
+        businessName = first.verified_name || '';
+      }
+    } else {
+      const phoneRes = await fetch(
+        `https://graph.facebook.com/v21.0/${resolvedPhoneId}?fields=display_phone_number,verified_name`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      const phoneJson = (await phoneRes.json()) as {
+        display_phone_number?: string;
+        verified_name?: string;
+      };
+      displayPhone = phoneJson.display_phone_number || '';
+      businessName = phoneJson.verified_name || '';
+    }
+
+    if (!resolvedPhoneId) {
+      res.status(400).json({ error: 'No WhatsApp phone number found on the selected Meta account.' });
+      return;
+    }
+
+    const userSb = getSupabaseForToken(req.jwt!);
+    const { data: saved, error: dbErr } = await userSb
+      .from('whatsapp_accounts')
+      .insert({
+        user_id: req.user!.id,
+        waba_id: resolvedWabaId,
+        phone_number_id: resolvedPhoneId,
+        display_phone: displayPhone,
+        business_name: businessName,
+        access_token_enc: encryptSecret(accessToken),
+        verify_status: 'connected',
+      })
+      .select('id, waba_id, phone_number_id, display_phone, business_name, verify_status, created_at')
+      .single();
+
+    if (dbErr) {
+      res.status(400).json({ error: dbErr.message });
+      return;
+    }
+
+    res.json({ account: saved });
+  });
+
+  // Step 1: Register a brand-new phone number under WABA & request Meta SMS/Voice OTP
+  app.post('/api/whatsapp/register-number/start', requireUser, async (req: AuthedRequest, res) => {
+    const { waba_id, access_token, cc, phone_number, verified_name, code_method } = req.body as {
+      waba_id?: string;
+      access_token?: string;
+      cc?: string;
+      phone_number?: string;
+      verified_name?: string;
+      code_method?: 'SMS' | 'VOICE';
+    };
+
+    const cleanWaba = String(waba_id || '').trim();
+    const cleanToken = String(access_token || '').trim();
+    const cleanCc = String(cc || '').replace(/\D/g, '');
+    const cleanPhone = String(phone_number || '').replace(/\D/g, '');
+    const cleanName = String(verified_name || '').trim();
+    const method = code_method === 'VOICE' ? 'VOICE' : 'SMS';
+
+    if (!/^\d{5,30}$/.test(cleanWaba) || !cleanToken || !cleanCc || !cleanPhone || !cleanName) {
+      res.status(400).json({
+        error: 'Valid WABA ID, Access Token, Country Code, Phone Number, and Business Display Name are required.',
+      });
+      return;
+    }
+
+    // Create phone number on WABA
+    const createRes = await fetch(`https://graph.facebook.com/v21.0/${cleanWaba}/phone_numbers`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cleanToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        cc: cleanCc,
+        phone_number: cleanPhone,
+        verified_name: cleanName,
+      }),
+    });
+    const createJson = (await createRes.json()) as {
+      id?: string;
+      error?: { message?: string };
+    };
+
+    if (!createRes.ok || !createJson.id || !/^\d{5,30}$/.test(createJson.id)) {
+      res.status(400).json({
+        error: createJson.error?.message || 'Meta could not add this phone number to the WABA.',
+      });
+      return;
+    }
+
+    const phoneNumberId = createJson.id;
+
+    // Request SMS / Voice OTP verification code
+    const otpRes = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/request_code`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cleanToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ code_method: method, language: 'en_US' }),
+    });
+    const otpJson = (await otpRes.json()) as { success?: boolean; error?: { message?: string } };
+
+    if (!otpRes.ok) {
+      res.status(400).json({
+        error: otpJson.error?.message || 'Number added, but Meta could not send the OTP verification code.',
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      phone_number_id: phoneNumberId,
+      display_phone: `+${cleanCc}${cleanPhone}`,
+      business_name: cleanName,
+    });
+  });
+
+  // Step 2: Verify the SMS/Voice OTP code with Meta Cloud API
+  app.post('/api/whatsapp/register-number/verify', requireUser, async (req: AuthedRequest, res) => {
+    const { phone_number_id, access_token, code } = req.body as {
+      phone_number_id?: string;
+      access_token?: string;
+      code?: string;
+    };
+
+    const cleanPhoneId = String(phone_number_id || '').trim();
+    const cleanToken = String(access_token || '').trim();
+    const cleanCode = String(code || '').replace(/\D/g, '');
+
+    if (!/^\d{5,30}$/.test(cleanPhoneId) || !cleanToken || cleanCode.length < 4) {
+      res.status(400).json({ error: 'Phone Number ID, Access Token, and 6-digit OTP code are required.' });
+      return;
+    }
+
+    const verifyRes = await fetch(`https://graph.facebook.com/v21.0/${cleanPhoneId}/verify_code`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cleanToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ code: cleanCode }),
+    });
+    const verifyJson = (await verifyRes.json()) as { success?: boolean; error?: { message?: string } };
+
+    if (!verifyRes.ok) {
+      res.status(400).json({
+        error: verifyJson.error?.message || 'OTP verification failed with Meta.',
+      });
+      return;
+    }
+
+    res.json({ ok: true });
+  });
+
+  // Step 3: Register number with 6-digit Cloud API PIN, subscribe WABA, and save to workspace
+  app.post('/api/whatsapp/register-number/activate', requireUser, async (req: AuthedRequest, res) => {
+    const { waba_id, phone_number_id, access_token, pin, display_phone, business_name } = req.body as {
+      waba_id?: string;
+      phone_number_id?: string;
+      access_token?: string;
+      pin?: string;
+      display_phone?: string;
+      business_name?: string;
+    };
+
+    const cleanWaba = String(waba_id || '').trim();
+    const cleanPhoneId = String(phone_number_id || '').trim();
+    const cleanToken = String(access_token || '').trim();
+    const cleanPin = String(pin || '').replace(/\D/g, '');
+
+    if (!/^\d{5,30}$/.test(cleanWaba) || !/^\d{5,30}$/.test(cleanPhoneId) || !cleanToken || cleanPin.length !== 6) {
+      res.status(400).json({ error: 'WABA ID, Phone Number ID, Access Token, and a 6-digit PIN are required.' });
+      return;
+    }
+
+    const regRes = await fetch(`https://graph.facebook.com/v21.0/${cleanPhoneId}/register`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cleanToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ messaging_product: 'whatsapp', pin: cleanPin }),
+    });
+    const regJson = (await regRes.json()) as { success?: boolean; error?: { message?: string } };
+
+    if (!regRes.ok) {
+      res.status(400).json({
+        error: regJson.error?.message || 'Meta could not activate this number on Cloud API.',
+      });
+      return;
+    }
+
+    await fetch(`https://graph.facebook.com/v21.0/${cleanWaba}/subscribed_apps`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cleanToken}` },
+    }).catch(() => {});
+
+    const userSb = getSupabaseForToken(req.jwt!);
+    const { data: saved, error: dbErr } = await userSb
+      .from('whatsapp_accounts')
+      .insert({
+        user_id: req.user!.id,
+        waba_id: cleanWaba,
+        phone_number_id: cleanPhoneId,
+        display_phone: display_phone || null,
+        business_name: business_name || null,
+        access_token_enc: encryptSecret(cleanToken),
+        verify_status: 'connected',
+      })
+      .select('id, waba_id, phone_number_id, display_phone, business_name, verify_status, created_at')
+      .single();
+
+    if (dbErr) {
+      res.status(400).json({ error: dbErr.message });
+      return;
+    }
+
+    res.json({ account: saved });
+  });
+
   app.post('/api/whatsapp/connect', requireUser, async (req: AuthedRequest, res) => {
     const { waba_id, phone_number_id, display_phone, business_name, access_token } = req.body as {
       waba_id?: string;
@@ -716,8 +1039,12 @@ async function startServer() {
       access_token?: string;
     };
 
-    if (!waba_id || !phone_number_id || !access_token) {
-      res.status(400).json({ error: 'WABA ID, Phone Number ID, and Permanent Access Token are required.' });
+    const cleanWaba = String(waba_id || '').trim();
+    const cleanPhoneId = String(phone_number_id || '').trim();
+    const cleanToken = String(access_token || '').trim();
+
+    if (!/^\d{5,30}$/.test(cleanWaba) || !/^\d{5,30}$/.test(cleanPhoneId) || !cleanToken) {
+      res.status(400).json({ error: 'Valid numeric WABA ID, Phone Number ID, and Permanent Access Token are required.' });
       return;
     }
 
@@ -725,8 +1052,8 @@ async function startServer() {
     let verifiedName = business_name || '';
 
     const metaRes = await fetch(
-      `https://graph.facebook.com/v21.0/${encodeURIComponent(phone_number_id)}?fields=display_phone_number,verified_name`,
-      { headers: { Authorization: `Bearer ${access_token.trim()}` } }
+      `https://graph.facebook.com/v21.0/${cleanPhoneId}?fields=display_phone_number,verified_name`,
+      { headers: { Authorization: `Bearer ${cleanToken}` } }
     );
     const metaJson = (await metaRes.json()) as {
       display_phone_number?: string;
@@ -744,16 +1071,22 @@ async function startServer() {
     verifiedPhone = metaJson.display_phone_number || verifiedPhone;
     verifiedName = metaJson.verified_name || verifiedName;
 
+    // Auto-subscribe webhook so customer receives live WhatsApp messages
+    await fetch(`https://graph.facebook.com/v21.0/${cleanWaba}/subscribed_apps`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${cleanToken}` },
+    }).catch(() => {});
+
     const userSb = getSupabaseForToken(req.jwt!);
     const { data: saved, error: dbErr } = await userSb
       .from('whatsapp_accounts')
       .insert({
         user_id: req.user!.id,
-        waba_id: waba_id.trim(),
-        phone_number_id: phone_number_id.trim(),
+        waba_id: cleanWaba,
+        phone_number_id: cleanPhoneId,
         display_phone: verifiedPhone,
         business_name: verifiedName,
-        access_token_enc: encryptSecret(access_token.trim()),
+        access_token_enc: encryptSecret(cleanToken),
         verify_status: 'connected',
       })
       .select('id, waba_id, phone_number_id, display_phone, business_name, verify_status, created_at')
@@ -768,17 +1101,27 @@ async function startServer() {
   });
 
   app.post('/api/whatsapp/send', requireUser, async (req: AuthedRequest, res) => {
-    const { conversation_id, contact_id, to_phone, body, template_name, template_language } = req.body as {
+    const {
+      conversation_id,
+      contact_id,
+      to_phone,
+      contact_name,
+      body,
+      template_name,
+      template_language,
+    } = req.body as {
       conversation_id?: string;
       contact_id?: string;
       to_phone?: string;
+      contact_name?: string;
       body?: string;
       template_name?: string;
       template_language?: string;
     };
 
-    if (!to_phone || (!body && !template_name)) {
-      res.status(400).json({ error: 'Recipient phone and message body or template are required.' });
+    const cleanPhone = String(to_phone || '').replace(/\D/g, '');
+    if (!cleanPhone || cleanPhone.length < 7 || (!body && !template_name)) {
+      res.status(400).json({ error: 'Valid recipient phone number and message body or template are required.' });
       return;
     }
 
@@ -791,8 +1134,8 @@ async function startServer() {
       .limit(1)
       .maybeSingle();
 
-    if (!account) {
-      res.status(400).json({ error: 'Connect your Meta WhatsApp Business Account first.' });
+    if (!account || !/^\d{5,30}$/.test(String(account.phone_number_id))) {
+      res.status(400).json({ error: 'Register or connect your WhatsApp Business number first.' });
       return;
     }
 
@@ -800,7 +1143,7 @@ async function startServer() {
     const metaPayload = template_name
       ? {
           messaging_product: 'whatsapp',
-          to: to_phone.replace(/\D/g, ''),
+          to: cleanPhone,
           type: 'template',
           template: {
             name: template_name,
@@ -810,13 +1153,13 @@ async function startServer() {
       : {
           messaging_product: 'whatsapp',
           recipient_type: 'individual',
-          to: to_phone.replace(/\D/g, ''),
+          to: cleanPhone,
           type: 'text',
           text: { preview_url: false, body },
         };
 
     const metaRes = await fetch(
-      `https://graph.facebook.com/v21.0/${encodeURIComponent(account.phone_number_id)}/messages`,
+      `https://graph.facebook.com/v21.0/${account.phone_number_id}/messages`,
       {
         method: 'POST',
         headers: {
@@ -840,11 +1183,49 @@ async function startServer() {
     const messageText = body || `[Template: ${template_name}]`;
     const waMessageId = metaData.messages?.[0]?.id || null;
 
-    if (conversation_id && contact_id) {
+    let resolvedContactId = contact_id || null;
+    let resolvedConvoId = conversation_id || null;
+
+    if (!resolvedContactId) {
+      const { data: upsertedContact } = await userSb
+        .from('contacts')
+        .upsert(
+          {
+            user_id: req.user!.id,
+            phone: cleanPhone,
+            name: (contact_name || '').trim() || `+${cleanPhone}`,
+            opted_in: true,
+          },
+          { onConflict: 'user_id,phone' }
+        )
+        .select('id')
+        .single();
+      resolvedContactId = upsertedContact?.id || null;
+    }
+
+    if (!resolvedConvoId && resolvedContactId) {
+      const { data: upsertedConvo } = await userSb
+        .from('whatsapp_conversations')
+        .upsert(
+          {
+            user_id: req.user!.id,
+            contact_id: resolvedContactId,
+            last_message_at: new Date().toISOString(),
+            last_preview: messageText.slice(0, 140),
+            status: 'open',
+          },
+          { onConflict: 'user_id,contact_id' }
+        )
+        .select('id')
+        .single();
+      resolvedConvoId = upsertedConvo?.id || null;
+    }
+
+    if (resolvedConvoId && resolvedContactId) {
       await userSb.from('whatsapp_messages').insert({
         user_id: req.user!.id,
-        conversation_id,
-        contact_id,
+        conversation_id: resolvedConvoId,
+        contact_id: resolvedContactId,
         direction: 'outbound',
         wa_message_id: waMessageId,
         body: messageText,
@@ -858,10 +1239,15 @@ async function startServer() {
           last_message_at: new Date().toISOString(),
           last_preview: messageText.slice(0, 140),
         })
-        .eq('id', conversation_id);
+        .eq('id', resolvedConvoId);
     }
 
-    res.json({ ok: true, wa_message_id: waMessageId });
+    res.json({
+      ok: true,
+      wa_message_id: waMessageId,
+      conversation_id: resolvedConvoId,
+      contact_id: resolvedContactId,
+    });
   });
 
   // 4. AI Agent Configuration & Multi-Language Test Reply (Grand Master Plan Only)

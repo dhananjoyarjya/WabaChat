@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   CreditCard,
   FileText,
+  HelpCircle,
   Home,
+  Inbox,
   Loader2,
   LogOut,
   MessageCircle,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AdminPortalView } from './components/AdminPortalView';
 import { AiAgentView } from './components/AiAgentView';
+import { CustomerInboxView } from './components/CustomerInboxView';
 import { EmployeePortalView } from './components/EmployeePortalView';
 import { LoginView } from './components/LoginView';
 import { PlanBillingView } from './components/PlanBillingView';
@@ -30,9 +33,12 @@ import type { HealthStatus, Profile, StorageState, Subscription } from './types'
 function NavIcon({ name, active }: { name: string; active: boolean }) {
   const cls = `w-4 h-4 shrink-0 ${active ? 'stroke-[2.3]' : 'stroke-[1.9]'}`;
   switch (name) {
+    case 'Inbox':
+      return <Inbox className={cls} />;
     case 'Home':
       return <Home className={cls} />;
-    case 'Chat with Us':
+    case 'Help':
+      return <HelpCircle className={cls} />;
     case 'Messages':
       return <MessageCircle className={cls} />;
     case 'My Plan':
@@ -50,14 +56,12 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
     case 'Employees':
       return <UserCheck className={cls} />;
     default:
-      return <Home className={cls} />;
+      return <Inbox className={cls} />;
   }
 }
 
 function shortMobileLabel(name: string) {
   switch (name) {
-    case 'Chat with Us':
-      return 'Chat';
     case 'My Plan':
       return 'Plan';
     case 'Customer lookup':
@@ -83,6 +87,7 @@ export default function App() {
   });
 
   const [tab, setTab] = useState<string>('');
+  const [requestedModule, setRequestedModule] = useState<string | null>(null);
   const [upgradeSignal, setUpgradeSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -192,7 +197,7 @@ export default function App() {
 
     if (userProfile.role === 'customer') {
       await loadPlanAndStorage(userProfile.id);
-      setTab((prev) => prev || 'Home');
+      setTab((prev) => prev || 'Inbox');
     } else if (userProfile.role === 'employee') {
       setTab((prev) => prev || 'Messages');
     } else {
@@ -273,10 +278,10 @@ export default function App() {
       ? ['Customers', 'Assign plan', 'Employees']
       : profile.role === 'employee'
       ? ['Messages', 'Customer lookup']
-      : ['Home', 'Chat with Us', 'My Plan', 'AI', 'Terms'];
+      : ['Inbox', 'Home', 'My Plan', 'AI', 'Help', 'Terms'];
 
   const currentTab = navItems.includes(tab) ? tab : navItems[0];
-  const isInboxScreen = currentTab === 'Chat with Us' || currentTab === 'Messages';
+  const isInboxScreen = currentTab === 'Inbox' || currentTab === 'Help' || currentTab === 'Messages';
 
   return (
     <div
@@ -346,6 +351,16 @@ export default function App() {
       <main className="flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 pb-4">
         {profile.role === 'customer' && (
           <>
+            {currentTab === 'Inbox' && (
+              <CustomerInboxView
+                profile={profile}
+                onToast={showToast}
+                onOpenConnectNumber={() => {
+                  setRequestedModule('WhatsApp Account');
+                  setTab('Home');
+                }}
+              />
+            )}
             {currentTab === 'Home' && (
               <WorkspaceModulesView
                 profile={profile}
@@ -353,9 +368,11 @@ export default function App() {
                 storage={storage}
                 onToast={showToast}
                 onGoToTab={setTab}
+                requestedModule={requestedModule}
+                onClearRequestedModule={() => setRequestedModule(null)}
               />
             )}
-            {currentTab === 'Chat with Us' && (
+            {currentTab === 'Help' && (
               <SupportChatView profile={profile} onToast={showToast} />
             )}
             {currentTab === 'My Plan' && (

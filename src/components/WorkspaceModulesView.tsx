@@ -4,7 +4,6 @@ import {
   Bell,
   Bot,
   Briefcase,
-  CheckCircle2,
   ChevronRight,
   ExternalLink,
   FolderOpen,
@@ -20,14 +19,14 @@ import {
   SlidersHorizontal,
   Sparkles,
   Users,
-  Webhook,
   Zap,
 } from 'lucide-react';
-import { apiGet, apiPost } from '../lib/api';
+import { apiPost } from '../lib/api';
 import { WORKSPACE_MODULES } from '../lib/constants';
 import { enablePushNotifications } from '../lib/firebaseMessaging';
 import { supabase } from '../lib/supabase';
-import type { HealthStatus, Profile, StorageState, Subscription } from '../types';
+import type { Profile, StorageState, Subscription } from '../types';
+import { WhatsAppOnboardingView } from './WhatsAppOnboardingView';
 
 interface WorkspaceModulesViewProps {
   profile: Profile;
@@ -35,6 +34,8 @@ interface WorkspaceModulesViewProps {
   storage: StorageState;
   onToast: (msg: string) => void;
   onGoToTab: (tab: string) => void;
+  requestedModule?: string | null;
+  onClearRequestedModule?: () => void;
 }
 
 type CategoryFilter = 'All' | 'Messaging' | 'Automation' | 'Commerce' | 'Platform';
@@ -68,7 +69,7 @@ function getCategoryStyle(category: string) {
     default:
       return {
         bg: 'bg-[#eef0fd] text-[#555bd6] dark:bg-indigo-950/60 dark:text-indigo-300',
-        icon: <Webhook className="w-4 h-4" />,
+        icon: <Shield className="w-4 h-4" />,
       };
   }
 }
@@ -87,12 +88,21 @@ export function WorkspaceModulesView({
   storage,
   onToast,
   onGoToTab,
+  requestedModule,
+  onClearRequestedModule,
 }: WorkspaceModulesViewProps) {
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const [initialConvoId, setInitialConvoId] = useState<string | null>(null);
   const [category, setCategory] = useState<CategoryFilter>('All');
   const [showFilters, setShowFilters] = useState(false);
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    if (requestedModule) {
+      setActiveModule(requestedModule);
+      onClearRequestedModule?.();
+    }
+  }, [requestedModule, onClearRequestedModule]);
 
   // Live Hub preview state from Supabase
   const [hubLoading, setHubLoading] = useState(true);
@@ -231,7 +241,7 @@ export function WorkspaceModulesView({
         <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
           <button
             type="button"
-            onClick={() => setActiveModule('Shared Inbox')}
+            onClick={() => onGoToTab('Inbox')}
             className="wbc-tile-apricot rounded-[22px] p-3.5 sm:p-5 text-left relative overflow-hidden min-h-[104px] sm:min-h-[124px] flex flex-col justify-between shadow-sm hover:scale-[1.01] transition-transform cursor-pointer"
           >
             <div>
@@ -309,10 +319,10 @@ export function WorkspaceModulesView({
             </h2>
             <button
               type="button"
-              onClick={() => setActiveModule('Shared Inbox')}
+              onClick={() => onGoToTab('Inbox')}
               className="text-xs font-semibold text-[#6e73e8] hover:underline cursor-pointer"
             >
-              Open Apple Inbox
+              Open Inbox
             </button>
           </div>
 
@@ -324,7 +334,7 @@ export function WorkspaceModulesView({
               </div>
             ) : recentConvos.length === 0 ? (
               <div className="p-5 text-sm text-slate-500 dark:text-slate-400">
-                No inbound WhatsApp messages yet. Connect your Meta Cloud API number below to receive live customer messages.
+                No WhatsApp messages yet. Register your WhatsApp Business number below to start messaging customers.
               </div>
             ) : (
               recentConvos.map((convo, index) => {
@@ -390,12 +400,12 @@ export function WorkspaceModulesView({
                 </div>
                 <div className="text-left">
                   <div className="text-sm font-bold text-slate-900 dark:text-white">
-                    {hubCounts.waConnected > 0 ? 'Manage WhatsApp Channel' : 'Connect WhatsApp Channel'}
+                    {hubCounts.waConnected > 0 ? 'Manage WhatsApp Numbers' : 'Register WhatsApp Number'}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {hubCounts.waConnected > 0
-                      ? `${hubCounts.waConnected} Meta Cloud number active`
-                      : 'Link WABA ID & Phone Number ID'}
+                      ? `${hubCounts.waConnected} WhatsApp number active`
+                      : 'Register new number via OTP or 1-Click Meta Signup'}
                   </div>
                 </div>
               </div>
@@ -406,7 +416,7 @@ export function WorkspaceModulesView({
 
             <button
               type="button"
-              onClick={() => onGoToTab('Chat with Us')}
+              onClick={() => onGoToTab('Help')}
               className="w-full wbc-card px-5 py-4 flex items-center justify-between gap-3 hover:border-[#6e73e8]/50 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">
@@ -415,10 +425,10 @@ export function WorkspaceModulesView({
                 </div>
                 <div className="text-left">
                   <div className="text-sm font-bold text-slate-900 dark:text-white">
-                    Live Support Desk
+                    Live Support Helpline
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Chat directly with a WabaChat specialist
+                    Chat with a customer support specialist
                   </div>
                 </div>
               </div>
@@ -525,8 +535,6 @@ function ModuleDetailWorkspace({
   const [paymentLinks, setPaymentLinks] = useState<Array<{ id: string; title: string; amount_inr: number; short_url: string | null; status: string }>>([]);
   const [articles, setArticles] = useState<Array<{ id: string; title: string; content_en: string }>>([]);
   const [waAccounts, setWaAccounts] = useState<Array<{ id: string; waba_id: string; phone_number_id: string; display_phone: string | null; business_name: string | null; verify_status: string }>>([]);
-  const [webhooks, setWebhooks] = useState<Array<{ id: string; url: string; events: string[]; enabled: boolean }>>([]);
-  const [health, setHealth] = useState<HealthStatus | null>(null);
 
   // Forms
   const [replyText, setReplyText] = useState('');
@@ -557,11 +565,6 @@ function ModuleDetailWorkspace({
   const [kbTitle, setKbTitle] = useState('');
   const [kbContent, setKbContent] = useState('');
 
-  const [wabaId, setWabaId] = useState('');
-  const [phoneNumberId, setPhoneNumberId] = useState('');
-  const [waToken, setWaToken] = useState('');
-
-  const [whUrl, setWhUrl] = useState('');
   const [waMePhone, setWaMePhone] = useState('');
   const [waMeText, setWaMeText] = useState('Hi, I would like to learn more.');
 
@@ -580,7 +583,6 @@ function ModuleDetailWorkspace({
         plRes,
         kbRes,
         waRes,
-        whRes,
       ] = await Promise.all([
         supabase.from('contacts').select('id,name,phone,stage,language,opted_in').eq('user_id', profile.id).order('created_at', { ascending: false }),
         supabase.from('whatsapp_conversations').select('id,contact_id,last_preview,last_message_at,status,contacts(name,phone)').eq('user_id', profile.id).order('last_message_at', { ascending: false }),
@@ -593,7 +595,6 @@ function ModuleDetailWorkspace({
         supabase.from('payment_links').select('id,title,amount_inr,short_url,status').eq('user_id', profile.id).order('created_at', { ascending: false }),
         supabase.from('knowledge_articles').select('id,title,content_en').eq('user_id', profile.id).order('created_at', { ascending: false }),
         supabase.from('whatsapp_accounts').select('id,waba_id,phone_number_id,display_phone,business_name,verify_status').eq('user_id', profile.id).order('created_at', { ascending: false }),
-        supabase.from('webhook_endpoints').select('id,url,events,enabled').eq('user_id', profile.id).order('created_at', { ascending: false }),
       ]);
 
       const cList = (cRes.data || []) as typeof contacts;
@@ -612,7 +613,6 @@ function ModuleDetailWorkspace({
       setPaymentLinks((plRes.data || []) as typeof paymentLinks);
       setArticles((kbRes.data || []) as typeof articles);
       setWaAccounts((waRes.data || []) as typeof waAccounts);
-      setWebhooks((whRes.data || []) as typeof webhooks);
 
       setCounts({
         contacts: cList.length,
@@ -624,14 +624,10 @@ function ModuleDetailWorkspace({
         paymentLinks: (plRes.data || []).length,
         automations: (autoRes.data || []).length,
       });
-
-      if (['Integrations', 'API & Webhooks', 'WhatsApp Account', 'Dashboard'].includes(moduleId)) {
-        apiGet<HealthStatus>('/api/health').then(setHealth).catch(() => {});
-      }
     } finally {
       setLoading(false);
     }
-  }, [moduleId, profile.id, selectedConvo]);
+  }, [profile.id, selectedConvo]);
 
   useEffect(() => {
     loadModuleData();
@@ -843,50 +839,12 @@ function ModuleDetailWorkspace({
     loadModuleData();
   }
 
-  async function connectWhatsapp(e: FormEvent) {
-    e.preventDefault();
-    if (!wabaId.trim() || !phoneNumberId.trim() || !waToken.trim()) return;
-    setBusy(true);
-    try {
-      await apiPost('/api/whatsapp/connect', {
-        waba_id: wabaId.trim(),
-        phone_number_id: phoneNumberId.trim(),
-        access_token: waToken.trim(),
-      });
-      setWabaId('');
-      setPhoneNumberId('');
-      setWaToken('');
-      onToast('Meta WhatsApp Cloud API connected.');
-      loadModuleData();
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Connection failed');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function addWebhook(e: FormEvent) {
-    e.preventDefault();
-    if (!whUrl.trim()) return;
-    setBusy(true);
-    const { error } = await supabase.from('webhook_endpoints').insert({
-      user_id: profile.id,
-      url: whUrl.trim(),
-      secret: crypto.randomUUID(),
-    });
-    setBusy(false);
-    if (error) return onToast(error.message);
-    setWhUrl('');
-    onToast('Webhook endpoint saved.');
-    loadModuleData();
-  }
-
   async function handleEnablePush() {
     setBusy(true);
     const res = await enablePushNotifications();
     setBusy(false);
     if (res.ok) {
-      onToast('Firebase push notifications enabled for this device.');
+      onToast('Push notifications enabled for this device.');
     } else {
       onToast(res.error || 'Could not enable push notifications.');
     }
@@ -898,8 +856,8 @@ function ModuleDetailWorkspace({
       const res = await apiPost<{ sent: number }>('/api/notifications/send-test', {});
       onToast(
         res.sent > 0
-          ? `Sent ${res.sent} FCM push notification.`
-          : 'Token registered. Configure FIREBASE_SERVICE_ACCOUNT_JSON on server to dispatch live FCM pushes.'
+          ? `Sent ${res.sent} push notification.`
+          : 'Push alerts registered for this device.'
       );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Push dispatch failed');
@@ -907,8 +865,6 @@ function ModuleDetailWorkspace({
       setBusy(false);
     }
   }
-
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const inputCls =
     'px-4 py-2.5 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]';
   const primaryBtnCls =
@@ -1042,7 +998,7 @@ function ModuleDetailWorkspace({
                 <div className="lg:col-span-5 space-y-3.5 max-h-[540px] overflow-y-auto pr-0.5">
                   {filteredConversations.length === 0 ? (
                     <div className="wbc-card p-6 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      No inbound WhatsApp conversations in this filter yet. Connect your Meta WhatsApp Account and point your webhook to receive live messages.
+                      No WhatsApp conversations in this filter yet. Start a new chat from your Inbox or register your WhatsApp number first.
                     </div>
                   ) : (
                     filteredConversations.map((c, idx) => {
@@ -1618,59 +1574,11 @@ function ModuleDetailWorkspace({
           )}
 
           {moduleId === 'WhatsApp Account' && (
-            <div className="space-y-4">
-              <form
-                onSubmit={connectWhatsapp}
-                className="wbc-card p-6 space-y-4"
-              >
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Connect Meta WhatsApp Cloud API
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    value={wabaId}
-                    onChange={(e) => setWabaId(e.target.value)}
-                    placeholder="WhatsApp Business Account ID (WABA ID)"
-                    required
-                    className={`${inputCls} font-mono-num`}
-                  />
-                  <input
-                    value={phoneNumberId}
-                    onChange={(e) => setPhoneNumberId(e.target.value)}
-                    placeholder="Phone Number ID"
-                    required
-                    className={`${inputCls} font-mono-num`}
-                  />
-                </div>
-                <input
-                  type="password"
-                  value={waToken}
-                  onChange={(e) => setWaToken(e.target.value)}
-                  placeholder="System User Permanent Access Token"
-                  required
-                  className={`w-full ${inputCls}`}
-                />
-                <button type="submit" disabled={busy} className={primaryBtnCls}>
-                  Verify & Connect Number
-                </button>
-              </form>
-              {waAccounts.map((acc) => (
-                <div
-                  key={acc.id}
-                  className="wbc-card p-5 flex items-center justify-between text-sm"
-                >
-                  <div>
-                    <div className="font-bold text-slate-900 dark:text-slate-100">
-                      {acc.business_name || 'WhatsApp Business'} · {acc.display_phone || acc.phone_number_id}
-                    </div>
-                    <div className="text-xs font-mono-num text-slate-500 mt-0.5">
-                      WABA {acc.waba_id} · Phone ID {acc.phone_number_id}
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold text-emerald-600">{acc.verify_status}</span>
-                </div>
-              ))}
-            </div>
+            <WhatsAppOnboardingView
+              profile={profile}
+              onToast={onToast}
+              onConnected={loadModuleData}
+            />
           )}
 
           {moduleId === 'Notifications' && (
@@ -1681,10 +1589,10 @@ function ModuleDetailWorkspace({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                    Firebase Cloud Messaging (Push Notifications Only)
+                    Push Notifications
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Project wabachat-ca83f · Push alerts for incoming WhatsApp & live support messages
+                    Browser push alerts for incoming WhatsApp & workspace activity
                   </p>
                 </div>
               </div>
@@ -1697,7 +1605,7 @@ function ModuleDetailWorkspace({
                   disabled={busy}
                   className="px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  Send Test FCM Push
+                  Send Test Push
                 </button>
               </div>
             </div>
@@ -1733,67 +1641,60 @@ function ModuleDetailWorkspace({
             </div>
           )}
 
-          {(['API & Webhooks', 'Integrations', 'Team', 'Security'].includes(moduleId)) && (
-            <div className="space-y-4">
-              <div className="wbc-card p-6 space-y-3">
-                <div className="flex items-center gap-2.5 text-base font-bold text-slate-900 dark:text-slate-100">
-                  <div className="w-9 h-9 rounded-full bg-[#eef0fd] text-[#555bd6] flex items-center justify-center">
-                    {moduleId === 'Security' ? (
-                      <Shield className="w-4 h-4" />
-                    ) : moduleId === 'Team' ? (
-                      <Users className="w-4 h-4" />
-                    ) : (
-                      <Webhook className="w-4 h-4" />
-                    )}
-                  </div>
-                  <span>{moduleId} Endpoints & Readiness</span>
+          {moduleId === 'Team' && (
+            <div className="wbc-card p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#eef0fd] text-[#555bd6] flex items-center justify-center">
+                  <Users className="w-5 h-5" />
                 </div>
-                <div className="space-y-1.5 text-xs font-mono-num text-slate-600 dark:text-slate-400">
-                  <div>Meta Webhook Callback: {origin}/api/webhooks/meta</div>
-                  <div>Razorpay Webhook Callback: {origin}/api/webhooks/razorpay</div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Workspace Team
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Active workspace member & Shared Inbox access
+                  </p>
                 </div>
-                {health && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 text-xs">
-                    {Object.entries(health.integrations).map(([k, ok]) => (
-                      <div key={k} className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                        <CheckCircle2 className={`w-3.5 h-3.5 ${ok ? 'text-emerald-600' : 'text-slate-300'}`} />
-                        <span>{k}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
-
-              {moduleId === 'API & Webhooks' && (
-                <>
-                  <form
-                    onSubmit={addWebhook}
-                    className="wbc-card p-5 flex flex-wrap gap-3"
-                  >
-                    <input
-                      type="url"
-                      value={whUrl}
-                      onChange={(e) => setWhUrl(e.target.value)}
-                      placeholder="https://your-server.com/wabachat-events"
-                      required
-                      className={`flex-1 min-w-[220px] ${inputCls}`}
-                    />
-                    <button type="submit" disabled={busy} className={primaryBtnCls}>
-                      Register webhook
-                    </button>
-                  </form>
-                  <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800">
-                    {webhooks.map((w) => (
-                      <div key={w.id} className="p-4 flex items-center justify-between text-xs font-mono-num">
-                        <span className="truncate mr-3">{w.url}</span>
-                        <span className="font-semibold text-emerald-600 shrink-0">
-                          {w.enabled ? 'Enabled' : 'Disabled'}
-                        </span>
-                      </div>
-                    ))}
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                    {profile.full_name || profile.email}
                   </div>
-                </>
-              )}
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{profile.email}</div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 text-xs font-semibold">
+                  Workspace Owner
+                </span>
+              </div>
+            </div>
+          )}
+
+          {moduleId === 'Security' && (
+            <div className="wbc-card p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#eef0fd] text-[#555bd6] flex items-center justify-center">
+                  <Shield className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Privacy & Data Protection
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Encrypted credential vault and workspace data isolation
+                  </p>
+                </div>
+              </div>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Your WhatsApp Business credentials, customer contacts, and message history are strictly isolated to your workspace account and protected with encryption at rest.
+              </p>
+              <button
+                type="button"
+                onClick={() => onGoToTab('Terms')}
+                className={primaryBtnCls}
+              >
+                View Privacy & Terms
+              </button>
             </div>
           )}
         </>
