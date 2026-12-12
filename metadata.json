@@ -1,0 +1,6 @@
+{
+  "name": "WabaChat",
+  "description": "Production WhatsApp Business CRM, automated messaging, Razorpay billing, live agent support, and multi-language AI workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
