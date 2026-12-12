@@ -27,7 +27,10 @@ export function LoginView({ onSuccess }: LoginViewProps) {
       setLoading(true);
       const { error: otpErr } = await supabase.auth.signInWithOtp({
         email: normalized,
-        options: { shouldCreateUser: true },
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+        },
       });
       setLoading(false);
       if (otpErr) {
@@ -83,7 +86,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
         <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
           {step === 'email'
             ? 'Enter your email address to sign in or create your WabaChat account.'
-            : `Enter the one-time verification code sent to ${email}.`}
+            : `Enter the verification code sent to ${email} (or tap the sign-in link in the email).`}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -128,7 +131,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
                   required
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="6-digit code"
+                  placeholder="Verification code"
                   className="w-full pl-10 pr-4 py-2.5 text-sm font-mono-num tracking-widest rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
@@ -176,4 +179,4 @@ export function LoginView({ onSuccess }: LoginViewProps) {
       </div>
     </div>
   );
-}
+          }
