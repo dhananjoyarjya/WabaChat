@@ -7,16 +7,78 @@ interface LoginViewProps {
   onSuccess: () => void;
 }
 
+const PENDING_OTP_STORAGE_KEY = 'wabachat_pending_otp';
+const PENDING_OTP_TTL_MS = 15 * 60 * 1000;
+
+function readPendingOtpEmail(): string {
+  try {
+    const raw = localStorage.getItem(PENDING_OTP_STORAGE_KEY);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw) as { email?: string; sentAt?: number };
+    if (parsed.email && parsed.sentAt && Date.now() - parsed.sentAt < PENDING_OTP_TTL_MS) {
+      return parsed.email;
+    }
+    localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+  return '';
+}
+
+function savePendingOtpEmail(email: string) {
+  try {
+    localStorage.setItem(
+      PENDING_OTP_STORAGE_KEY,
+      JSON.stringify({ email, sentAt: Date.now() })
+    );
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function clearPendingOtpEmail() {
+  try {
+    localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 export function LoginView({ onSuccess }: LoginViewProps) {
-  const [step, setStep] = useState<'email' | 'otp'>('email');
-  const [email, setEmail] = useState('');
+  const initialPendingEmail = readPendingOtpEmail();
+  const [step, setStep] = useState<'email' | 'otp'>(initialPendingEmail ? 'otp' : 'email');
+  const [email, setEmail] = useState(initialPendingEmail);
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  async function sendOtp(targetEmail: string) {
+    setError('');
+    setInfo('');
+    setLoading(true);
+    const { error: otpErr } = await supabase.auth.signInWithOtp({
+      email: targetEmail,
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+      },
+    });
+    setLoading(false);
+    if (otpErr) {
+      setError(otpErr.message);
+      return false;
+    }
+    savePendingOtpEmail(targetEmail);
+    setEmail(targetEmail);
+    setStep('otp');
+    return true;
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+    setInfo('');
 
     if (step === 'email') {
       const normalized = email.trim().toLowerCase();
@@ -24,21 +86,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
         setError('Enter a valid work email address.');
         return;
       }
-      setLoading(true);
-      const { error: otpErr } = await supabase.auth.signInWithOtp({
-        email: normalized,
-        options: {
-          shouldCreateUser: true,
-          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
-        },
-      });
-      setLoading(false);
-      if (otpErr) {
-        setError(otpErr.message);
-        return;
-      }
-      setEmail(normalized);
-      setStep('otp');
+      await sendOtp(normalized);
     } else {
       const token = code.trim();
       if (!token) {
@@ -56,7 +104,16 @@ export function LoginView({ onSuccess }: LoginViewProps) {
         setError(verifyErr.message);
         return;
       }
+      clearPendingOtpEmail();
       onSuccess();
+    }
+  }
+
+  async function handleResend() {
+    if (!email || loading) return;
+    const ok = await sendOtp(email);
+    if (ok) {
+      setInfo(`A new verification code was sent to ${email}.`);
     }
   }
 
@@ -138,6 +195,15 @@ export function LoginView({ onSuccess }: LoginViewProps) {
             </div>
           )}
 
+          {info && (
+            <div
+              role="status"
+              className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 rounded-lg px-3 py-2"
+            >
+              {info}
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
@@ -163,20 +229,32 @@ export function LoginView({ onSuccess }: LoginViewProps) {
           </button>
 
           {step === 'otp' && (
-            <button
-              type="button"
-              onClick={() => {
-                setStep('email');
-                setCode('');
-                setError('');
-              }}
-              className="w-full text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 py-1 cursor-pointer"
-            >
-              Use a different email address
-            </button>
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={loading}
+                className="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 py-1 cursor-pointer disabled:opacity-50"
+              >
+                Resend code
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearPendingOtpEmail();
+                  setStep('email');
+                  setCode('');
+                  setError('');
+                  setInfo('');
+                }}
+                className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 py-1 cursor-pointer"
+              >
+                Use a different email address
+              </button>
+            </div>
           )}
         </form>
       </div>
     </div>
   );
-          }
+}
