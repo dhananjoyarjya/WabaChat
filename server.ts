@@ -7,7 +7,11 @@ import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { decryptSecret, encryptSecret, verifyHmacSha256Hex } from './server/crypto.ts';
-import { completeMetaEmbeddedSignup, getMetaEnvConfig } from './server/metaWhatsApp.ts';
+import {
+  completeMetaEmbeddedSignup,
+  fetchLiveMetaAccountStatus,
+  getMetaEnvConfig,
+} from './server/metaWhatsApp.ts';
 import {
   getSupabaseAdmin,
   getSupabaseForToken,
@@ -634,8 +638,135 @@ async function startServer() {
     }
 
     for (const entry of req.body?.entry || []) {
+      const entryWabaId = String(entry?.id || '').trim();
+
       for (const change of entry?.changes || []) {
-        const value = change?.value;
+        const field = String(change?.field || '');
+        const value = change?.value || {};
+
+        // A. Meta Display Name Review Update (APPROVED / REJECTED / PENDING / DEFERRED)
+        if (field === 'phone_number_name_update' && entryWabaId) {
+          const decision = String(value.decision || '').toUpperCase();
+          const reason = String(value.rejection_reason || '').trim();
+          const requestedName = String(value.requested_display_name || '').trim();
+          const phoneNumber = String(value.display_phone_number || '').trim();
+
+          const nextStatus =
+            decision === 'APPROVED'
+              ? 'connected'
+              : decision === 'REJECTED' || decision === 'DECLINED'
+              ? reason
+                ? `rejected: ${reason}`
+                : 'rejected'
+              : 'pending_review';
+
+          const { data: matchedAccounts } = await admin
+            .from('whatsapp_accounts')
+            .select('id, user_id, display_phone')
+            .eq('waba_id', entryWabaId);
+
+          for (const acc of matchedAccounts || []) {
+            if (phoneNumber && acc.display_phone && acc.display_phone !== phoneNumber) continue;
+            await admin
+              .from('whatsapp_accounts')
+              .update({
+                verify_status: nextStatus,
+                ...(decision === 'APPROVED' && requestedName ? { business_name: requestedName } : {}),
+              })
+              .eq('id', acc.id);
+
+            const { data: tokens } = await admin
+              .from('fcm_tokens')
+              .select('token')
+              .eq('user_id', acc.user_id);
+
+            await sendFcmNotification(
+              (tokens || []).map((t) => t.token),
+              decision === 'APPROVED'
+                ? 'WhatsApp Display Name Approved'
+                : decision === 'REJECTED' || decision === 'DECLINED'
+                ? 'WhatsApp Display Name Rejected'
+                : 'WhatsApp Review Update',
+              decision === 'APPROVED'
+                ? `${requestedName || 'Your business name'} is now approved and active.`
+                : reason || `Meta review status: ${decision || 'Pending'}`,
+              { waba_id: entryWabaId }
+            );
+          }
+          continue;
+        }
+
+        // B. Meta WABA Account Review / Policy Update (APPROVED / REJECTED / DISABLED / VERIFIED)
+        if ((field === 'account_review_update' || field === 'account_update') && entryWabaId) {
+          const decision = String(value.decision || value.event || '').toUpperCase();
+          const nextStatus =
+            decision === 'APPROVED' || decision === 'VERIFIED_ACCOUNT'
+              ? 'connected'
+              : decision === 'REJECTED' || decision === 'DISABLED_UPDATE'
+              ? 'rejected'
+              : decision === 'ACCOUNT_VIOLATION' || decision === 'ACCOUNT_RESTRICTION'
+              ? 'restricted'
+              : 'pending_review';
+
+          const { data: wabaAccounts } = await admin
+            .from('whatsapp_accounts')
+            .select('id, user_id')
+            .eq('waba_id', entryWabaId);
+
+          for (const acc of wabaAccounts || []) {
+            await admin
+              .from('whatsapp_accounts')
+              .update({ verify_status: nextStatus })
+              .eq('id', acc.id);
+
+            const { data: tokens } = await admin
+              .from('fcm_tokens')
+              .select('token')
+              .eq('user_id', acc.user_id);
+
+            await sendFcmNotification(
+              (tokens || []).map((t) => t.token),
+              nextStatus === 'connected'
+                ? 'WhatsApp Account Approved'
+                : nextStatus === 'rejected'
+                ? 'WhatsApp Account Rejected by Meta'
+                : 'WhatsApp Account Status Updated',
+              `Meta status: ${decision || nextStatus}`,
+              { waba_id: entryWabaId }
+            );
+          }
+          continue;
+        }
+
+        // C. Phone Number Quality & Status Update (CONNECTED / FLAGGED / RESTRICTED / BANNED)
+        if (field === 'phone_number_quality_update' && entryWabaId) {
+          const evt = String(value.event || '').toUpperCase();
+          const phoneNumber = String(value.display_phone_number || '').trim();
+          const nextStatus =
+            evt === 'CONNECTED'
+              ? 'connected'
+              : evt === 'BANNED'
+              ? 'rejected'
+              : evt === 'FLAGGED' || evt === 'RESTRICTED'
+              ? 'restricted'
+              : 'pending';
+
+          const { data: wabaAccounts } = await admin
+            .from('whatsapp_accounts')
+            .select('id, display_phone')
+            .eq('waba_id', entryWabaId);
+
+          for (const acc of wabaAccounts || []) {
+            if (phoneNumber && acc.display_phone && acc.display_phone !== phoneNumber) continue;
+            await admin
+              .from('whatsapp_accounts')
+              .update({ verify_status: nextStatus })
+              .eq('id', acc.id);
+          }
+          continue;
+        }
+
+        // D. Inbound WhatsApp Messages & Outbound Message Statuses
         const phoneNumberId = value?.metadata?.phone_number_id;
         if (!phoneNumberId) continue;
 
@@ -646,6 +777,17 @@ async function startServer() {
           .maybeSingle();
 
         if (!account) continue;
+
+        for (const st of value.statuses || []) {
+          const waId = String(st.id || '');
+          const nextMsgStatus = String(st.status || '').toLowerCase();
+          if (waId && ['sent', 'delivered', 'read', 'failed'].includes(nextMsgStatus)) {
+            await admin
+              .from('whatsapp_messages')
+              .update({ status: nextMsgStatus })
+              .eq('wa_message_id', waId);
+          }
+        }
 
         for (const msg of value.messages || []) {
           const fromPhone = String(msg.from || '');
@@ -759,7 +901,7 @@ async function startServer() {
         display_phone: setup.displayPhone || null,
         business_name: setup.businessName || null,
         access_token_enc: encryptSecret(setup.accessToken),
-        verify_status: 'connected',
+        verify_status: setup.verifyStatus,
       };
 
       const query = existing
@@ -784,12 +926,87 @@ async function startServer() {
       res.json({
         account: saved,
         cloudRegistered: setup.cloudRegistered,
+        statusDetails: setup.statusDetails,
       });
     } catch (err) {
       res.status(400).json({
         error: err instanceof Error ? err.message : 'Meta Embedded Signup setup failed.',
       });
     }
+  });
+
+  // Live Meta verification & review status sync (queries Meta Graph API + updates DB)
+  app.get('/api/whatsapp/accounts/status', requireUser, async (req: AuthedRequest, res) => {
+    const userSb = getSupabaseForToken(req.jwt!);
+    const { data: accounts, error } = await userSb
+      .from('whatsapp_accounts')
+      .select('id, waba_id, phone_number_id, display_phone, business_name, verify_status, access_token_enc, created_at')
+      .eq('user_id', req.user!.id)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+
+    const cfg = getMetaEnvConfig();
+    const enriched = await Promise.all(
+      (accounts || []).map(async (acc) => {
+        const base = {
+          id: acc.id,
+          waba_id: acc.waba_id,
+          phone_number_id: acc.phone_number_id,
+          display_phone: acc.display_phone,
+          business_name: acc.business_name,
+          verify_status: acc.verify_status,
+          created_at: acc.created_at,
+        };
+
+        try {
+          const token = decryptSecret(acc.access_token_enc);
+          const live = await fetchLiveMetaAccountStatus({
+            wabaId: acc.waba_id,
+            phoneNumberId: acc.phone_number_id,
+            accessToken: token,
+            cfg,
+          });
+
+          // Preserve detailed rejection reason if webhook recorded one and status is still rejected
+          const nextVerifyStatus =
+            live.derivedStatus === 'rejected' &&
+            String(acc.verify_status || '').startsWith('rejected:')
+              ? acc.verify_status
+              : live.derivedStatus;
+
+          if (
+            nextVerifyStatus !== acc.verify_status ||
+            (live.displayPhone && live.displayPhone !== acc.display_phone) ||
+            (live.businessName && live.businessName !== acc.business_name)
+          ) {
+            await userSb
+              .from('whatsapp_accounts')
+              .update({
+                verify_status: nextVerifyStatus,
+                display_phone: live.displayPhone || acc.display_phone,
+                business_name: live.businessName || acc.business_name,
+              })
+              .eq('id', acc.id);
+          }
+
+          return {
+            ...base,
+            display_phone: live.displayPhone || acc.display_phone,
+            business_name: live.businessName || acc.business_name,
+            verify_status: nextVerifyStatus,
+            statusDetails: live,
+          };
+        } catch {
+          return { ...base, statusDetails: null };
+        }
+      })
+    );
+
+    res.json({ accounts: enriched });
   });
 
   // Step 1: Register a brand-new phone number under WABA & request Meta SMS/Voice OTP

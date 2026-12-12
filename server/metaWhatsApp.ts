@@ -1,5 +1,5 @@
 /**
- * Modular Meta WhatsApp Cloud API Embedded Signup Service
+ * Modular Meta WhatsApp Cloud API Embedded Signup & Status Service
  *
  * Environment Variables Required on Server (never exposed to browser secrets):
  *   META_APP_ID          - Facebook App ID from Meta App Dashboard
@@ -23,6 +23,17 @@ export interface EmbeddedSignupInput {
   pin?: string;
 }
 
+export interface MetaAccountStatusDetails {
+  derivedStatus: 'connected' | 'pending' | 'pending_review' | 'rejected' | 'restricted';
+  phoneStatus: string;
+  nameStatus: string;
+  codeVerificationStatus: string;
+  accountReviewStatus: string;
+  qualityRating: string;
+  displayPhone: string;
+  businessName: string;
+}
+
 export interface EmbeddedSignupResult {
   accessToken: string;
   wabaId: string;
@@ -31,6 +42,8 @@ export interface EmbeddedSignupResult {
   businessName: string;
   businessId?: string;
   cloudRegistered: boolean;
+  verifyStatus: string;
+  statusDetails: MetaAccountStatusDetails;
 }
 
 const NUMERIC_ID_RE = /^\d{5,30}$/;
@@ -49,21 +62,56 @@ export function getMetaEnvConfig(): MetaEnvConfig {
       cleanEnv(process.env.VITE_META_APP_ID) ||
       cleanEnv(process.env.FACEBOOK_APP_ID),
     appSecret: cleanEnv(process.env.META_APP_SECRET),
-    // Support META_CONFIG_ID (preferred) and common Facebook Login for Business aliases
     configId:
       cleanEnv(process.env.META_CONFIG_ID) ||
       cleanEnv(process.env.META_EMBEDDED_SIGNUP_CONFIG_ID) ||
+      cleanEnv(process.env.META_EMBEDDED_CONFIG_ID) ||
+      cleanEnv(process.env.META_SIGNUP_CONFIG_ID) ||
+      cleanEnv(process.env.WHATSAPP_CONFIG_ID) ||
       cleanEnv(process.env.VITE_META_CONFIG_ID) ||
       cleanEnv(process.env.META_LOGIN_CONFIG_ID) ||
-      cleanEnv(process.env.FACEBOOK_CONFIG_ID),
+      cleanEnv(process.env.FACEBOOK_CONFIG_ID) ||
+      cleanEnv(process.env.FB_CONFIG_ID),
     graphApiVersion,
   };
+}
+
+export function deriveVerifyStatus(params: {
+  phoneStatus?: string;
+  nameStatus?: string;
+  accountReviewStatus?: string;
+  cloudRegistered?: boolean;
+}): MetaAccountStatusDetails['derivedStatus'] {
+  const phoneStatus = (params.phoneStatus || '').toUpperCase();
+  const nameStatus = (params.nameStatus || '').toUpperCase();
+  const accountReview = (params.accountReviewStatus || '').toUpperCase();
+
+  if (accountReview === 'REJECTED' || phoneStatus === 'BANNED') {
+    return 'rejected';
+  }
+  if (phoneStatus === 'FLAGGED' || phoneStatus === 'RESTRICTED') {
+    return 'restricted';
+  }
+  if (nameStatus === 'DECLINED' || nameStatus === 'REJECTED') {
+    return 'rejected';
+  }
+  if (
+    accountReview === 'PENDING' ||
+    accountReview === 'DEFERRED' ||
+    nameStatus === 'PENDING_REVIEW' ||
+    nameStatus === 'PENDING'
+  ) {
+    return 'pending_review';
+  }
+  if (phoneStatus === 'CONNECTED' || params.cloudRegistered) {
+    return 'connected';
+  }
+  return 'pending';
 }
 
 /**
  * Step 4.1: Exchange the short-lived authorization `code` returned by FB.login()
  * for a Meta Business System / User Access Token.
- * Note: For JS SDK Embedded Signup codes, Meta expects NO `redirect_uri` parameter.
  */
 async function exchangeCodeForAccessToken(
   code: string,
@@ -94,9 +142,67 @@ async function exchangeCodeForAccessToken(
 }
 
 /**
+ * Query live WABA + Phone Number verification, display-name, and quality statuses from Meta Graph API.
+ */
+export async function fetchLiveMetaAccountStatus(params: {
+  wabaId: string;
+  phoneNumberId: string;
+  accessToken: string;
+  cfg?: MetaEnvConfig;
+}): Promise<MetaAccountStatusDetails> {
+  const cfg = params.cfg || getMetaEnvConfig();
+  if (!NUMERIC_ID_RE.test(params.wabaId) || !NUMERIC_ID_RE.test(params.phoneNumberId)) {
+    throw new Error('Invalid WhatsApp numeric IDs');
+  }
+
+  const [phoneRes, wabaRes] = await Promise.all([
+    fetch(
+      `https://graph.facebook.com/${cfg.graphApiVersion}/${params.phoneNumberId}?fields=display_phone_number,verified_name,status,code_verification_status,name_status,quality_rating`,
+      { headers: { Authorization: `Bearer ${params.accessToken}` } }
+    ),
+    fetch(
+      `https://graph.facebook.com/${cfg.graphApiVersion}/${params.wabaId}?fields=account_review_status,name`,
+      { headers: { Authorization: `Bearer ${params.accessToken}` } }
+    ),
+  ]);
+
+  const phoneJson = (await phoneRes.json().catch(() => ({}))) as {
+    display_phone_number?: string;
+    verified_name?: string;
+    status?: string;
+    code_verification_status?: string;
+    name_status?: string;
+    quality_rating?: string;
+  };
+  const wabaJson = (await wabaRes.json().catch(() => ({}))) as {
+    account_review_status?: string;
+    name?: string;
+  };
+
+  const phoneStatus = phoneJson.status || 'PENDING';
+  const nameStatus = phoneJson.name_status || 'PENDING_REVIEW';
+  const codeVerificationStatus = phoneJson.code_verification_status || 'NOT_VERIFIED';
+  const accountReviewStatus = wabaJson.account_review_status || 'PENDING';
+  const qualityRating = phoneJson.quality_rating || 'UNKNOWN';
+
+  return {
+    derivedStatus: deriveVerifyStatus({
+      phoneStatus,
+      nameStatus,
+      accountReviewStatus,
+    }),
+    phoneStatus,
+    nameStatus,
+    codeVerificationStatus,
+    accountReviewStatus,
+    qualityRating,
+    displayPhone: phoneJson.display_phone_number || '',
+    businessName: phoneJson.verified_name || wabaJson.name || '',
+  };
+}
+
+/**
  * Step 4.2: Resolve the user's newly created/selected WABA ID and Phone Number ID.
- * Uses WA_EMBEDDED_SIGNUP postMessage IDs first, then falls back to /debug_token
- * granular_scopes and /{waba_id}/phone_numbers.
  */
 async function resolveWabaAndPhoneDetails(
   accessToken: string,
@@ -108,6 +214,9 @@ async function resolveWabaAndPhoneDetails(
   displayPhone: string;
   businessName: string;
   numberStatus: string;
+  nameStatus: string;
+  codeVerificationStatus: string;
+  qualityRating: string;
 }> {
   let wabaId =
     input.wabaId && NUMERIC_ID_RE.test(input.wabaId.trim()) ? input.wabaId.trim() : '';
@@ -153,10 +262,13 @@ async function resolveWabaAndPhoneDetails(
   let displayPhone = '';
   let businessName = '';
   let numberStatus = '';
+  let nameStatus = '';
+  let codeVerificationStatus = '';
+  let qualityRating = '';
 
   if (!phoneNumberId) {
     const phonesRes = await fetch(
-      `https://graph.facebook.com/${cfg.graphApiVersion}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,status,code_verification_status`,
+      `https://graph.facebook.com/${cfg.graphApiVersion}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,status,code_verification_status,name_status,quality_rating`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
     const phonesJson = (await phonesRes.json()) as {
@@ -165,8 +277,10 @@ async function resolveWabaAndPhoneDetails(
         display_phone_number?: string;
         verified_name?: string;
         status?: string;
+        code_verification_status?: string;
+        name_status?: string;
+        quality_rating?: string;
       }>;
-      error?: { message?: string };
     };
 
     const first = phonesJson.data?.[0];
@@ -175,20 +289,29 @@ async function resolveWabaAndPhoneDetails(
       displayPhone = first.display_phone_number || '';
       businessName = first.verified_name || '';
       numberStatus = first.status || '';
+      nameStatus = first.name_status || '';
+      codeVerificationStatus = first.code_verification_status || '';
+      qualityRating = first.quality_rating || '';
     }
   } else {
     const phoneRes = await fetch(
-      `https://graph.facebook.com/${cfg.graphApiVersion}/${phoneNumberId}?fields=display_phone_number,verified_name,status,code_verification_status`,
+      `https://graph.facebook.com/${cfg.graphApiVersion}/${phoneNumberId}?fields=display_phone_number,verified_name,status,code_verification_status,name_status,quality_rating`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
     const phoneJson = (await phoneRes.json()) as {
       display_phone_number?: string;
       verified_name?: string;
       status?: string;
+      code_verification_status?: string;
+      name_status?: string;
+      quality_rating?: string;
     };
     displayPhone = phoneJson.display_phone_number || '';
     businessName = phoneJson.verified_name || '';
     numberStatus = phoneJson.status || '';
+    nameStatus = phoneJson.name_status || '';
+    codeVerificationStatus = phoneJson.code_verification_status || '';
+    qualityRating = phoneJson.quality_rating || '';
   }
 
   if (!phoneNumberId) {
@@ -197,12 +320,21 @@ async function resolveWabaAndPhoneDetails(
     );
   }
 
-  return { wabaId, phoneNumberId, displayPhone, businessName, numberStatus };
+  return {
+    wabaId,
+    phoneNumberId,
+    displayPhone,
+    businessName,
+    numberStatus,
+    nameStatus,
+    codeVerificationStatus,
+    qualityRating,
+  };
 }
 
 /**
  * Step 4.3: Subscribe our Meta App to the customer's WABA webhooks so inbound
- * customer messages and delivery statuses automatically arrive at /api/webhooks/meta.
+ * messages, delivery statuses, and account/display-name review updates arrive automatically.
  */
 async function subscribeAppToWaba(
   wabaId: string,
@@ -223,8 +355,7 @@ async function subscribeAppToWaba(
 }
 
 /**
- * Step 4.4: Register the verified phone number on WhatsApp Cloud API if it is
- * not already CONNECTED. Uses a 6-digit Cloud API registration PIN.
+ * Step 4.4: Register the verified phone number on WhatsApp Cloud API if not already CONNECTED.
  */
 async function registerPhoneOnCloudApiIfNeeded(
   phoneNumberId: string,
@@ -264,11 +395,7 @@ async function registerPhoneOnCloudApiIfNeeded(
 }
 
 /**
- * Orchestrates the complete Step 4 Meta Embedded Signup backend setup:
- * 1. Exchange authorization `code` for access token
- * 2. Discover/validate `waba_id` and `phone_number_id`
- * 3. Subscribe app to WABA webhooks
- * 4. Register phone number on Cloud API if needed
+ * Orchestrates the complete Step 4 Meta Embedded Signup backend setup and fetches real verification state.
  */
 export async function completeMetaEmbeddedSignup(
   input: EmbeddedSignupInput
@@ -292,16 +419,39 @@ export async function completeMetaEmbeddedSignup(
     cfg
   );
 
+  // Re-fetch live status after Cloud API registration & WABA review lookup
+  const statusDetails = await fetchLiveMetaAccountStatus({
+    wabaId: resolved.wabaId,
+    phoneNumberId: resolved.phoneNumberId,
+    accessToken,
+    cfg,
+  }).catch<MetaAccountStatusDetails>(() => ({
+    derivedStatus: deriveVerifyStatus({
+      phoneStatus: resolved.numberStatus,
+      nameStatus: resolved.nameStatus,
+      cloudRegistered,
+    }),
+    phoneStatus: cloudRegistered ? 'CONNECTED' : resolved.numberStatus || 'PENDING',
+    nameStatus: resolved.nameStatus || 'PENDING_REVIEW',
+    codeVerificationStatus: resolved.codeVerificationStatus || 'VERIFIED',
+    accountReviewStatus: 'PENDING',
+    qualityRating: resolved.qualityRating || 'UNKNOWN',
+    displayPhone: resolved.displayPhone,
+    businessName: resolved.businessName,
+  }));
+
   return {
     accessToken,
     wabaId: resolved.wabaId,
     phoneNumberId: resolved.phoneNumberId,
-    displayPhone: resolved.displayPhone,
-    businessName: resolved.businessName,
+    displayPhone: statusDetails.displayPhone || resolved.displayPhone,
+    businessName: statusDetails.businessName || resolved.businessName,
     businessId:
       input.businessId && NUMERIC_ID_RE.test(input.businessId.trim())
         ? input.businessId.trim()
         : undefined,
     cloudRegistered,
+    verifyStatus: statusDetails.derivedStatus,
+    statusDetails,
   };
 }

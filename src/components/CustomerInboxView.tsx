@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
+  Clock,
   Loader2,
   MessageSquare,
   Plus,
@@ -67,6 +69,7 @@ export function CustomerInboxView({
   const [contacts, setContacts] = useState<ContactRow[]>([]);
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
   const [hasNumber, setHasNumber] = useState(false);
+  const [accountStatus, setAccountStatus] = useState<string>('');
 
   const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('all');
   const [search, setSearch] = useState('');
@@ -104,8 +107,10 @@ export function CustomerInboxView({
         .order('created_at', { ascending: false }),
       supabase
         .from('whatsapp_accounts')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', profile.id),
+        .select('id, verify_status')
+        .eq('user_id', profile.id)
+        .order('created_at', { ascending: false })
+        .limit(1),
     ]);
 
     const convList = (convRes.data || []) as unknown as ConvoRow[];
@@ -116,7 +121,9 @@ export function CustomerInboxView({
     if (tplList[0] && !newTemplateName) {
       setNewTemplateName(tplList[0].name);
     }
-    setHasNumber((waRes.count || 0) > 0);
+    const latestWa = (waRes.data || [])[0] as { id: string; verify_status?: string } | undefined;
+    setHasNumber(Boolean(latestWa));
+    setAccountStatus(latestWa?.verify_status || '');
     if (!selectedConvo && convList[0]) {
       setSelectedConvo(convList[0].id);
     }
@@ -281,6 +288,30 @@ export function CustomerInboxView({
             >
               <Smartphone className="w-3.5 h-3.5" />
               <span>Connect WhatsApp</span>
+            </button>
+          )}
+          {hasNumber && accountStatus && accountStatus !== 'connected' && (
+            <button
+              type="button"
+              onClick={onOpenConnectNumber}
+              className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                accountStatus.toLowerCase().startsWith('rejected')
+                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60'
+                  : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
+              }`}
+            >
+              {accountStatus.toLowerCase().startsWith('rejected') ? (
+                <AlertCircle className="w-3.5 h-3.5" />
+              ) : (
+                <Clock className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {accountStatus.toLowerCase().startsWith('rejected')
+                  ? 'Meta Rejected — Review'
+                  : accountStatus === 'restricted'
+                  ? 'Number Restricted'
+                  : 'Meta Verification Pending'}
+              </span>
             </button>
           )}
           <button
