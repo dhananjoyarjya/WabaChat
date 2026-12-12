@@ -170,10 +170,17 @@ export function launchMetaEmbeddedSignup(
 
           if (
             payload.event === 'FINISH' ||
-            payload.event === 'FINISH_ONLY_WABA'
+            payload.event === 'FINISH_ONLY_WABA' ||
+            payload.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING'
           ) {
-            wabaId = payload.data?.waba_id || wabaId;
-            phoneNumberId = payload.data?.phone_number_id || phoneNumberId;
+            wabaId =
+              payload.data?.waba_id ||
+              payload.data?.messaging_account_ids?.[0] ||
+              wabaId;
+            phoneNumberId =
+              payload.data?.phone_number_id ||
+              payload.data?.primary_waac_ids?.[0] ||
+              phoneNumberId;
             businessId = payload.data?.business_id || businessId;
           } else if (payload.event === 'CANCEL') {
             cancelStep = payload.data?.current_step || 'onboarding';
@@ -220,7 +227,7 @@ export function launchMetaEmbeddedSignup(
               }
               reject(
                 new Error(
-                  'Meta signup popup was closed before completing authorization. Click "Connect WhatsApp" to try again.'
+                  'Meta signup popup was closed before completing authorization. If Meta showed an error page, check your Facebook Login for Business Configuration (WhatsApp Embedded Signup variation) and Allowed Domains.'
                 )
               );
               return;
@@ -242,6 +249,7 @@ export function launchMetaEmbeddedSignup(
           extras: {
             setup: {},
             sessionInfoVersion: '3',
+            version: 'v4',
           },
         }
       );

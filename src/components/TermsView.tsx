@@ -26,10 +26,10 @@ export function TermsView() {
         </div>
       </div>
 
-      <div className="wbc-card overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+      <div className="wbc-card overflow-hidden divide-y divide-violet-100/70 dark:divide-violet-900/40">
         {rules.map((rule, idx) => (
           <div key={idx} className="px-5 py-4 flex items-start gap-3.5 text-sm text-slate-700 dark:text-slate-300">
-            <span className="w-7 h-7 rounded-full bg-[#f2f3f8] dark:bg-slate-800 font-mono-num text-xs font-bold text-[#111318] dark:text-white flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-xl bg-[#f3eefe] dark:bg-violet-950/60 font-mono-num text-xs font-bold text-[#6d28d9] dark:text-violet-300 flex items-center justify-center shrink-0">
               {String(idx + 1).padStart(2, '0')}
             </span>
             <span className="pt-1 leading-relaxed">{rule}</span>

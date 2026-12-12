@@ -118,38 +118,37 @@ export function LoginView({ onSuccess }: LoginViewProps) {
   }
 
   return (
-    <div className="min-h-screen wbc-hero-wash flex flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md space-y-5">
-        {/* Top Atmospheric Brand Header */}
-        <div className="flex items-center justify-between px-2">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white/95 p-1 shadow-md">
-              <img
-                src={WABACHAT_LOGO}
-                alt="WabaChat logo"
-                referrerPolicy="no-referrer"
-                className="w-full h-full rounded-xl object-cover"
-              />
-            </div>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-white">
-                WabaChat
-              </h1>
-              <p className="text-xs text-white/85 font-medium">
-                WhatsApp Business CRM & AI Workspace
-              </p>
-            </div>
+    <div className="min-h-screen wbc-page-wash flex flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md space-y-6">
+        {/* Centered WabaChat Brand Header Matching Reference Sign In */}
+        <div className="flex flex-col items-center text-center space-y-2.5">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] p-1 shadow-[0_12px_28px_-8px_rgba(109,40,217,0.45)] flex items-center justify-center">
+            <img
+              src={WABACHAT_LOGO}
+              alt="WabaChat logo"
+              referrerPolicy="no-referrer"
+              className="w-full h-full rounded-full object-cover"
+            />
           </div>
-          <div className="w-10 h-10 rounded-full wbc-glass flex items-center justify-center text-white">
-            <ShieldCheck className="w-5 h-5" />
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#18132a] dark:text-white">
+              WabaChat
+            </h1>
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
+              WhatsApp Business Automation
+            </p>
           </div>
         </div>
 
-        {/* Floating Apple White Auth Card */}
+        {/* Floating White Sign In Card */}
         <div className="wbc-card p-6 sm:p-8 space-y-5">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {step === 'email' ? 'Sign in with email code' : 'Verify your email'}
+          <div className="text-center sm:text-left">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#7c3aed] dark:text-violet-300 mb-1">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Secure Email Sign In</span>
+            </div>
+            <h2 className="text-xl font-extrabold tracking-tight text-[#18132a] dark:text-white">
+              {step === 'email' ? 'Sign In' : 'Verify Email'}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
               {step === 'email'
@@ -163,12 +162,12 @@ export function LoginView({ onSuccess }: LoginViewProps) {
               <div>
                 <label
                   htmlFor="login-email"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2"
+                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
                 >
-                  Email address
+                  Email
                 </label>
                 <div className="relative">
-                  <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2">
+                  <div className="w-8 h-8 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 flex items-center justify-center text-[#7c3aed] dark:text-violet-300 absolute left-2.5 top-1/2 -translate-y-1/2">
                     <Mail className="w-4 h-4" />
                   </div>
                   <input
@@ -179,7 +178,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@company.com"
-                    className="w-full pl-13 pr-4 py-3 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]"
+                    className="w-full pl-13 pr-4 py-3 text-sm rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-[#faf8ff] dark:bg-[#1e1a36] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#7c3aed]"
                   />
                 </div>
               </div>
@@ -187,12 +186,12 @@ export function LoginView({ onSuccess }: LoginViewProps) {
               <div>
                 <label
                   htmlFor="login-otp"
-                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2"
+                  className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
                 >
                   One-time verification code
                 </label>
                 <div className="relative">
-                  <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2">
+                  <div className="w-8 h-8 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 flex items-center justify-center text-[#7c3aed] dark:text-violet-300 absolute left-2.5 top-1/2 -translate-y-1/2">
                     <KeyRound className="w-4 h-4" />
                   </div>
                   <input
@@ -205,7 +204,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="Verification code"
-                    className="w-full pl-13 pr-4 py-3 text-sm font-mono-num tracking-widest rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]"
+                    className="w-full pl-13 pr-4 py-3 text-sm font-mono-num tracking-widest rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-[#faf8ff] dark:bg-[#1e1a36] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#7c3aed]"
                   />
                 </div>
               </div>
@@ -232,13 +231,13 @@ export function LoginView({ onSuccess }: LoginViewProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#111318] hover:bg-[#1e222b] dark:bg-[#6e73e8] dark:hover:bg-[#5c62d8] text-white text-sm font-semibold transition-all active:scale-[0.99] disabled:opacity-60 cursor-pointer shadow-sm"
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl wbc-btn-primary text-sm font-bold disabled:opacity-60 cursor-pointer"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <>
-                  <span>{step === 'email' ? 'Send verification code' : 'Verify and continue'}</span>
+                  <span>{step === 'email' ? 'Send verification code' : 'Sign In'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -250,7 +249,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
                   type="button"
                   onClick={handleResend}
                   disabled={loading}
-                  className="text-xs font-semibold text-[#6e73e8] hover:text-[#575cd6] py-1.5 cursor-pointer disabled:opacity-50"
+                  className="text-xs font-semibold text-[#7c3aed] hover:text-[#6d28d9] dark:text-violet-300 py-1.5 cursor-pointer disabled:opacity-50"
                 >
                   Resend code
                 </button>

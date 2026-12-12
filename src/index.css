@@ -6,24 +6,26 @@
     --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-body: 'DM Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    --wbc-canvas: #f5f6fb;
+    --wbc-canvas: #f5f3ff;
     --wbc-surface: #ffffff;
-    --wbc-obsidian: #111318;
-    --wbc-indigo: #6e73e8;
-    --wbc-lavender: #9b8cf2;
+    --wbc-obsidian: #18132a;
+    --wbc-violet: #6d28d9;
+    --wbc-violet-bright: #7c3aed;
+    --wbc-lavender: #ede9fe;
   }
 
   body {
     font-family: var(--font-body);
-    background-color: var(--wbc-canvas);
-    color: #111318;
+    background: linear-gradient(180deg, #ede9fe 0%, #f5f4ff 28%, #f8fafc 100%);
+    background-attachment: fixed;
+    color: #18132a;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   .dark body {
-    background-color: #0b0d14;
-    color: #f8fafc;
+    background: #0d0b18;
+    color: #f5f3ff;
   }
 
   h1, h2, h3, h4 {
@@ -49,61 +51,95 @@
   scrollbar-width: none;
 }
 
-/* Atmospheric Apple-Inbox Lavender / Periwinkle Wash */
+/* Signature Lavender-Violet Atmospheric Hero Wash */
 .wbc-hero-wash {
-  background: linear-gradient(175deg, #686ee6 0%, #9287ef 46%, #dad7fa 86%, #f5f6fb 100%);
+  background: linear-gradient(155deg, #6d28d9 0%, #7c3aed 38%, #9f7aea 72%, #c4b5fd 100%);
 }
 
 .dark .wbc-hero-wash {
-  background: linear-gradient(175deg, #2b2f6c 0%, #3d3575 46%, #181b2c 88%, #0b0d14 100%);
+  background: linear-gradient(155deg, #2e1065 0%, #4c1d95 48%, #1e1b4b 100%);
 }
 
-/* Soft floating white Apple surface */
+/* Soft Lavender-Sky Page Wash for Auth & Setup */
+.wbc-page-wash {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.24), transparent 44%),
+    radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.18), transparent 42%),
+    linear-gradient(180deg, #e9e3ff 0%, #f5f3ff 42%, #f8faff 100%);
+}
+
+.dark .wbc-page-wash {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.28), transparent 44%),
+    linear-gradient(180deg, #130f26 0%, #0b0916 100%);
+}
+
+/* Soft Frosted White Surface Card */
 .wbc-card {
-  background-color: #ffffff;
-  border-radius: 24px;
-  border: 1px solid rgba(226, 230, 243, 0.9);
-  box-shadow: 0 12px 32px -14px rgba(32, 36, 72, 0.08);
+  background-color: rgba(255, 255, 255, 0.94);
+  border-radius: 22px;
+  border: 1px solid rgba(139, 92, 246, 0.13);
+  box-shadow: 0 10px 28px -14px rgba(76, 29, 149, 0.14);
 }
 
 .dark .wbc-card {
-  background-color: #141722;
-  border-color: rgba(45, 51, 74, 0.85);
-  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.45);
+  background-color: #161329;
+  border-color: rgba(139, 92, 246, 0.22);
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.5);
 }
 
-/* Frosted glass control inside atmospheric headers */
+/* Frosted Glass Surface inside Violet Headers */
 .wbc-glass {
-  background: rgba(255, 255, 255, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
 
-/* Signature Inbox Gradient Cards */
+/* Primary Royal-Violet Gradient Button */
+.wbc-btn-primary {
+  background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 55%, #8b5cf6 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -6px rgba(109, 40, 217, 0.45);
+  transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wbc-btn-primary:hover:not(:disabled) {
+  opacity: 0.95;
+  box-shadow: 0 10px 24px -6px rgba(109, 40, 217, 0.55);
+}
+
+.wbc-btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+/* Subtle Accent Tints matching Reference Icon Tiles */
 .wbc-grad-coral {
-  background: linear-gradient(135deg, #ff6b8b 0%, #fb8a7a 52%, #f4a482 100%);
+  background: linear-gradient(135deg, #7c3aed 0%, #9333ea 52%, #ec4899 100%);
 }
 
 .wbc-grad-ocean {
-  background: linear-gradient(135deg, #698ef5 0%, #5bb5db 52%, #5ecbb3 100%);
+  background: linear-gradient(135deg, #5b21b6 0%, #6366f1 52%, #38bdf8 100%);
 }
 
 .wbc-grad-violet {
-  background: linear-gradient(135deg, #7e9df9 0%, #a77df5 52%, #e978e3 100%);
+  background: linear-gradient(135deg, #6d28d9 0%, #8b5cf6 52%, #a855f7 100%);
 }
 
-/* Pastel Hub Highlight Tiles */
 .wbc-tile-apricot {
-  background: linear-gradient(145deg, #fff1e8 0%, #ffd8c2 100%);
+  background: linear-gradient(145deg, #fff3ed 0%, #ffe0d1 100%);
 }
 
 .wbc-tile-mint {
-  background: linear-gradient(145deg, #e7faee 0%, #c1efd3 100%);
+  background: linear-gradient(145deg, #e8fbf0 0%, #ccf4dd 100%);
 }
 
 .wbc-tile-lavender {
-  background: linear-gradient(145deg, #f5eaff 0%, #e4c9fc 100%);
+  background: linear-gradient(145deg, #f3eefe 0%, #e4d8fd 100%);
+}
+
+.wbc-tile-sky {
+  background: linear-gradient(145deg, #ebf5ff 0%, #d4eaff 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -113,3 +149,4 @@
     transition-duration: 0.01ms !important;
   }
 }
+

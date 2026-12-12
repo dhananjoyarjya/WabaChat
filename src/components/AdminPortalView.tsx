@@ -160,7 +160,7 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
   if (loading) {
     return (
       <div className="wbc-card p-12 flex items-center justify-center gap-2 text-sm text-slate-500">
-        <Loader2 className="w-4 h-4 animate-spin text-[#6e73e8]" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#7c3aed]" />
         <span>Loading admin console...</span>
       </div>
     );
@@ -177,19 +177,19 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
   );
 
   const inputCls =
-    'px-4 py-2.5 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]';
+    'px-4 py-2.5 text-sm rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-[#faf8ff] dark:bg-[#1e1a36] text-[#18132a] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#7c3aed]';
 
   return (
     <div className="space-y-6">
-      {/* Atmospheric Admin Overview & 3 Pastel Highlight Tiles */}
-      <section className="wbc-hero-wash rounded-[28px] p-5 sm:p-7 shadow-[0_18px_40px_-20px_rgba(92,98,216,0.4)] space-y-5">
+      {/* Lavender-Violet Admin Hero & Clean Overview Cards */}
+      <section className="wbc-hero-wash rounded-[28px] p-5 sm:p-7 shadow-[0_18px_40px_-20px_rgba(109,40,217,0.4)] space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
               Admin Console
             </h1>
             <p className="text-xs text-white/85 mt-0.5">
-              Live customer directory, subscription overrides & team presence
+              Live customer directory, subscription overrides &amp; team presence
             </p>
           </div>
           {activeTab === 'Customers' && (
@@ -210,17 +210,19 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
           <button
             type="button"
             onClick={() => onGoToTab?.('Customers')}
-            className={`wbc-tile-apricot rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
+            className={`bg-white/95 dark:bg-[#161329]/95 rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
               activeTab === 'Customers' ? 'ring-2 ring-white' : ''
             }`}
           >
             <div>
-              <div className="text-xs sm:text-sm font-bold text-[#111318]">Customers</div>
-              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#111318] mt-0.5">
+              <div className="text-xs sm:text-sm font-bold text-[#18132a] dark:text-white">
+                Customers
+              </div>
+              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#6d28d9] dark:text-violet-300 mt-0.5">
                 {customers.length}
               </div>
             </div>
-            <div className="self-end w-8 h-8 rounded-full bg-[#e6612d] text-white flex items-center justify-center">
+            <div className="self-end w-8 h-8 rounded-full bg-[#fff1eb] dark:bg-orange-950/50 text-[#e6612d] dark:text-orange-300 flex items-center justify-center">
               <Users className="w-4 h-4" />
             </div>
           </button>
@@ -228,17 +230,19 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
           <button
             type="button"
             onClick={() => onGoToTab?.('Assign plan')}
-            className={`wbc-tile-mint rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
+            className={`bg-white/95 dark:bg-[#161329]/95 rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
               activeTab === 'Assign plan' ? 'ring-2 ring-white' : ''
             }`}
           >
             <div>
-              <div className="text-xs sm:text-sm font-bold text-[#111318]">Paid Plans</div>
-              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#111318] mt-0.5">
+              <div className="text-xs sm:text-sm font-bold text-[#18132a] dark:text-white">
+                Paid Plans
+              </div>
+              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#059669] dark:text-emerald-300 mt-0.5">
                 {paidCustomersCount}
               </div>
             </div>
-            <div className="self-end w-8 h-8 rounded-full bg-[#159950] text-white flex items-center justify-center">
+            <div className="self-end w-8 h-8 rounded-full bg-[#e6f9ef] dark:bg-emerald-950/50 text-[#059669] dark:text-emerald-300 flex items-center justify-center">
               <Crown className="w-4 h-4" />
             </div>
           </button>
@@ -246,17 +250,19 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
           <button
             type="button"
             onClick={() => onGoToTab?.('Employees')}
-            className={`wbc-tile-lavender rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
+            className={`bg-white/95 dark:bg-[#161329]/95 rounded-[22px] p-3.5 sm:p-5 text-left min-h-[100px] flex flex-col justify-between shadow-sm cursor-pointer transition-transform hover:scale-[1.01] ${
               activeTab === 'Employees' ? 'ring-2 ring-white' : ''
             }`}
           >
             <div>
-              <div className="text-xs sm:text-sm font-bold text-[#111318]">Agents</div>
-              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#111318] mt-0.5">
+              <div className="text-xs sm:text-sm font-bold text-[#18132a] dark:text-white">
+                Agents
+              </div>
+              <div className="text-sm sm:text-lg font-extrabold font-mono-num text-[#7c3aed] dark:text-violet-300 mt-0.5">
                 {onlineEmployeesCount}/{employees.length}
               </div>
             </div>
-            <div className="self-end w-8 h-8 rounded-full bg-[#8b5cf6] text-white flex items-center justify-center">
+            <div className="self-end w-8 h-8 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 text-[#7c3aed] dark:text-violet-300 flex items-center justify-center">
               <UserCheck className="w-4 h-4" />
             </div>
           </button>
@@ -266,12 +272,12 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
       {metaReady && (
         <div className="wbc-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="space-y-1">
-            <div className="font-bold text-slate-900 dark:text-white">
+            <div className="font-bold text-[#18132a] dark:text-white">
               WhatsApp Embedded Signup Server Readiness ({metaReady.graphApiVersion})
             </div>
             <div className="text-slate-500 dark:text-slate-400">
               Domain to allow in Meta App Dashboard:{' '}
-              <span className="font-mono-num text-slate-700 dark:text-slate-200">
+              <span className="font-mono-num text-[#18132a] dark:text-slate-200">
                 {typeof window !== 'undefined' ? window.location.origin : ''}
               </span>
             </div>
@@ -298,30 +304,30 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
       )}
 
       {activeTab === 'Customers' && (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {filteredCustomers.length} Registered Customers
+            <h2 className="text-xs font-bold text-slate-600 dark:text-slate-300 font-mono-num">
+              Registered Customers · {filteredCustomers.length}
             </h2>
           </div>
           <div className="wbc-card overflow-hidden">
             {filteredCustomers.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
+              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
                 No registered customers match your filter.
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-violet-100/70 dark:divide-violet-900/40">
                 {filteredCustomers.map((c, idx) => {
                   const tones = [
                     'bg-[#ffe3dc] text-[#c84321]',
-                    'bg-[#e2ecff] text-[#3a5cd4]',
-                    'bg-[#dcf7e8] text-[#117a41]',
-                    'bg-[#f1e5ff] text-[#7338c9]',
+                    'bg-[#e8f0fe] text-[#4338ca]',
+                    'bg-[#e6f9ef] text-[#059669]',
+                    'bg-[#f3eefe] text-[#6d28d9]',
                   ];
                   return (
                     <div
                       key={c.id}
-                      className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                      className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-violet-50/40 dark:hover:bg-violet-950/20 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
@@ -332,10 +338,10 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
                           {c.email.slice(0, 2).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                          <div className="text-sm font-bold text-[#18132a] dark:text-white truncate">
                             {c.email}
                           </div>
-                          <div className="text-xs text-slate-500 font-mono-num">
+                          <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-num">
                             Last seen {new Date(c.last_seen).toLocaleString()}
                           </div>
                         </div>
@@ -352,7 +358,7 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
                               onGoToTab('Assign plan');
                             }}
                             aria-label={`Assign plan for ${c.email}`}
-                            className="w-8 h-8 rounded-full bg-[#f2f3f8] dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#111318] hover:text-white transition-colors cursor-pointer"
+                            className="w-8 h-8 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 flex items-center justify-center text-[#6d28d9] dark:text-violet-300 hover:bg-[#7c3aed] hover:text-white transition-colors cursor-pointer"
                           >
                             <ChevronRight className="w-4 h-4" />
                           </button>
@@ -371,10 +377,10 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
         <div className="max-w-3xl mx-auto space-y-5">
           <div className="wbc-card p-6 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full wbc-tile-apricot text-[#d95b26] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 text-[#6d28d9] dark:text-violet-300 flex items-center justify-center">
                 <Search className="w-4 h-4" />
               </div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              <h2 className="text-base font-bold text-[#18132a] dark:text-white">
                 Find Customer
               </h2>
             </div>
@@ -390,7 +396,7 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
               />
               <button
                 type="submit"
-                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] dark:bg-white text-white dark:text-[#111318] text-sm font-semibold cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Search className="w-4 h-4" />
                 <span>Search</span>
@@ -400,12 +406,12 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
             {lookupError && <p className="text-sm text-rose-600">{lookupError}</p>}
 
             {foundCustomer && (
-              <div className="p-4 rounded-2xl bg-[#f6f7fb] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[#faf8ff] dark:bg-[#1e1a36] border border-violet-200/70 dark:border-violet-800/40 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-[#111318] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-[#7c3aed] text-white flex items-center justify-center text-xs font-bold shrink-0">
                     {foundCustomer.email.slice(0, 2).toUpperCase()}
                   </div>
-                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  <span className="text-sm font-bold text-[#18132a] dark:text-white truncate">
                     {foundCustomer.email}
                   </span>
                 </div>
@@ -419,11 +425,11 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
             className="wbc-card p-6 space-y-4"
           >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full wbc-tile-mint text-[#149e52] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-full bg-[#e6f9ef] dark:bg-emerald-950/50 text-[#059669] dark:text-emerald-300 flex items-center justify-center">
                 <Sliders className="w-4 h-4" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Assign Plan & Custom Storage Override
+              <h3 className="text-base font-bold text-[#18132a] dark:text-white">
+                Assign Plan &amp; Custom Storage Override
               </h3>
             </div>
 
@@ -475,7 +481,7 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
             <button
               type="submit"
               disabled={savingPlan || !foundCustomer}
-              className="min-h-[44px] px-6 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1e222e] dark:bg-[#6e73e8] text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+              className="min-h-[44px] px-6 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold disabled:opacity-50 cursor-pointer"
             >
               {savingPlan ? 'Saving...' : 'Save plan'}
             </button>
@@ -500,20 +506,22 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
             <button
               type="submit"
               disabled={creatingEmp}
-              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               <span>{creatingEmp ? 'Creating...' : 'Create employee'}</span>
             </button>
           </form>
 
-          <div className="space-y-2">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
-              Team Presence ({employees.length})
+          <div className="space-y-2.5">
+            <h2 className="text-xs font-bold text-slate-600 dark:text-slate-300 px-1 font-mono-num">
+              Team Presence · {employees.length}
             </h2>
-            <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+            <div className="wbc-card divide-y divide-violet-100/70 dark:divide-violet-900/40 overflow-hidden">
               {employees.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500">No employees yet.</div>
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                  No employees yet.
+                </div>
               ) : (
                 employees.map((emp) => {
                   const pres = presenceMap[emp.id];
@@ -521,34 +529,34 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
                   return (
                     <div
                       key={emp.id}
-                      className="p-5 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30"
+                      className="p-5 flex flex-wrap items-center justify-between gap-4 hover:bg-violet-50/40 dark:hover:bg-violet-950/20"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div className="relative">
-                          <div className="w-10 h-10 rounded-full wbc-tile-lavender text-[#7c3aed] flex items-center justify-center text-xs font-bold">
+                          <div className="w-10 h-10 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 text-[#6d28d9] dark:text-violet-300 flex items-center justify-center text-xs font-bold">
                             {emp.email.slice(0, 2).toUpperCase()}
                           </div>
                           <span
-                            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#141722] ${
-                              isOnline ? 'bg-emerald-500' : 'bg-slate-300'
+                            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#161329] ${
+                              isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
                             }`}
                           />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                          <div className="text-sm font-bold text-[#18132a] dark:text-white truncate">
                             {emp.email}
                           </div>
-                          <div className="text-xs text-slate-500 mt-0.5 font-mono-num">
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono-num">
                             Screen: {pres?.current_screen || '—'} · Last offline:{' '}
                             {pres?.last_offline ? new Date(pres.last_offline).toLocaleString() : '—'}
                           </div>
                         </div>
                       </div>
                       <span
-                        className={`px-3 py-1 rounded-full text-xs font-bold ${
+                        className={`text-xs font-bold whitespace-nowrap shrink-0 ${
                           isOnline
-                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                            ? 'text-[#059669] dark:text-emerald-400'
+                            : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         {isOnline ? 'Online' : 'Offline'}

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
+  BarChart3,
   Bell,
   Bot,
   Briefcase,
   ChevronRight,
+  CreditCard,
   ExternalLink,
-  FolderOpen,
+  HardDrive,
   Link2,
   Loader2,
   Megaphone,
@@ -17,12 +19,13 @@ import {
   Send,
   Shield,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Users,
   Zap,
 } from 'lucide-react';
 import { apiPost } from '../lib/api';
-import { WORKSPACE_MODULES } from '../lib/constants';
+import { PLANS, WORKSPACE_MODULES, type PlanId } from '../lib/constants';
 import { enablePushNotifications } from '../lib/firebaseMessaging';
 import { supabase } from '../lib/supabase';
 import type { Profile, StorageState, Subscription } from '../types';
@@ -112,13 +115,18 @@ export function WorkspaceModulesView({
     campaigns: 0,
     waConnected: 0,
   });
+  const [primaryWa, setPrimaryWa] = useState<{
+    display_phone: string | null;
+    business_name: string | null;
+    verify_status: string;
+  } | null>(null);
   const [recentConvos, setRecentConvos] = useState<HubPreviewConvo[]>([]);
 
   useEffect(() => {
     let mounted = true;
     async function loadHubSummary() {
       setHubLoading(true);
-      const [convRes, contactCountRes, campCountRes, waCountRes] = await Promise.all([
+      const [convRes, contactCountRes, campCountRes, waRes] = await Promise.all([
         supabase
           .from('whatsapp_conversations')
           .select('id,contact_id,last_preview,last_message_at,status,contacts(name,phone)')
@@ -135,18 +143,25 @@ export function WorkspaceModulesView({
           .eq('user_id', profile.id),
         supabase
           .from('whatsapp_accounts')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', profile.id),
+          .select('display_phone,business_name,verify_status')
+          .eq('user_id', profile.id)
+          .order('created_at', { ascending: false }),
       ]);
 
       if (!mounted) return;
       const convoList = (convRes.data || []) as unknown as HubPreviewConvo[];
+      const waList = (waRes.data || []) as Array<{
+        display_phone: string | null;
+        business_name: string | null;
+        verify_status: string;
+      }>;
       setRecentConvos(convoList);
+      setPrimaryWa(waList[0] || null);
       setHubCounts({
         conversations: convoList.length,
         contacts: contactCountRes.count || 0,
         campaigns: campCountRes.count || 0,
-        waConnected: waCountRes.count || 0,
+        waConnected: waList.length,
       });
       setHubLoading(false);
     }
@@ -185,35 +200,138 @@ export function WorkspaceModulesView({
   }
 
   const displayName = profile.full_name || profile.email.split('@')[0];
+  const currentPlanId = (subscription?.plan_id || 'trial') as PlanId;
+  const currentPlan = PLANS[currentPlanId] || PLANS.trial;
+  const daysLeft = subscription?.expires_at
+    ? Math.max(0, Math.ceil((new Date(subscription.expires_at).getTime() - Date.now()) / 86400000))
+    : null;
+
+  const quickTiles = [
+    {
+      label: 'Chats',
+      sub: `${hubCounts.conversations} threads`,
+      tone: 'bg-violet-50 dark:bg-violet-950/60 text-[#7c3aed] dark:text-violet-300',
+      icon: <MessageCircle className="w-5 h-5" />,
+      onClick: () => onGoToTab('Inbox'),
+    },
+    {
+      label: 'Campaigns',
+      sub: `${hubCounts.campaigns} runs`,
+      tone: 'bg-fuchsia-50 dark:bg-fuchsia-950/60 text-[#a21caf] dark:text-fuchsia-300',
+      icon: <Megaphone className="w-5 h-5" />,
+      onClick: () => setActiveModule('Campaigns'),
+    },
+    {
+      label: 'Automation',
+      sub: 'Bot & flows',
+      tone: 'bg-purple-50 dark:bg-purple-950/60 text-[#7e22ce] dark:text-purple-300',
+      icon: <Zap className="w-5 h-5" />,
+      onClick: () => setActiveModule('Automation'),
+    },
+    {
+      label: 'AI Assistant',
+      sub: currentPlanId === 'pro' ? 'Configured' : 'Grand Master',
+      tone: 'bg-pink-50 dark:bg-pink-950/60 text-[#be185d] dark:text-pink-300',
+      icon: <Sparkles className="w-5 h-5" />,
+      onClick: () => onGoToTab('AI'),
+    },
+    {
+      label: 'Contacts',
+      sub: `${hubCounts.contacts} saved`,
+      tone: 'bg-indigo-50 dark:bg-indigo-950/60 text-[#4f46e5] dark:text-indigo-300',
+      icon: <Users className="w-5 h-5" />,
+      onClick: () => setActiveModule('Contacts'),
+    },
+    {
+      label: 'Analytics',
+      sub: 'Live stats',
+      tone: 'bg-emerald-50 dark:bg-emerald-950/60 text-[#059669] dark:text-emerald-300',
+      icon: <BarChart3 className="w-5 h-5" />,
+      onClick: () => setActiveModule('Analytics'),
+    },
+    {
+      label: 'Storage',
+      sub: `${storage.usedGb.toFixed(1)}/${storage.totalGb} GB`,
+      tone: 'bg-sky-50 dark:bg-sky-950/60 text-[#0284c7] dark:text-sky-300',
+      icon: <HardDrive className="w-5 h-5" />,
+      onClick: () => onGoToTab('My Plan'),
+    },
+    {
+      label: 'Subscription',
+      sub: currentPlan.name,
+      tone: 'bg-amber-50 dark:bg-amber-950/60 text-[#d97706] dark:text-amber-300',
+      icon: <CreditCard className="w-5 h-5" />,
+      onClick: () => onGoToTab('My Plan'),
+    },
+    {
+      label: 'WhatsApp',
+      sub: hubCounts.waConnected > 0 ? 'Connected' : 'Setup',
+      tone: 'bg-emerald-50 dark:bg-emerald-950/60 text-[#159950] dark:text-emerald-300',
+      icon: <Smartphone className="w-5 h-5" />,
+      onClick: () => setActiveModule('WhatsApp Account'),
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Atmospheric Lavender-Periwinkle Hub Hero (Inspired by Reference Screen 1) */}
-      <section className="wbc-hero-wash rounded-[28px] p-5 sm:p-7 shadow-[0_18px_40px_-20px_rgba(92,98,216,0.45)] space-y-5">
+    <div className="space-y-5">
+      {/* Reference-Matched Royal-Violet Welcome Hero + Connected Number Card */}
+      <section className="wbc-hero-wash rounded-[28px] p-5 sm:p-7 shadow-[0_18px_40px_-20px_rgba(109,40,217,0.42)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-[#111318] text-white flex items-center justify-center text-sm font-bold shadow-sm ring-2 ring-white/40">
-              {getInitials(displayName)}
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-                {displayName}
-              </h1>
-              <p className="text-xs text-white/80 font-medium">
-                {profile.email}
-              </p>
-            </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              Welcome, {displayName}
+            </h1>
+            <p className="text-xs text-white/85 font-medium mt-0.5">
+              <span>{currentPlan.name} Plan</span>
+              {daysLeft !== null && (
+                <>
+                  <span aria-hidden="true" className="mx-1.5">·</span>
+                  <span className="tabular-nums">{daysLeft} days left</span>
+                </>
+              )}
+              <span aria-hidden="true" className="mx-1.5">·</span>
+              <span className="tabular-nums">
+                {storage.usedGb.toFixed(2)} / {storage.totalGb} GB Vault
+              </span>
+            </p>
           </div>
 
           <button
+            type="button"
             onClick={() => onGoToTab('My Plan')}
-            className="wbc-glass px-3.5 py-2 rounded-full text-xs font-semibold text-white hover:bg-white/30 transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-white text-[#6d28d9] text-xs font-bold shadow-xs hover:bg-violet-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            Vault {storage.usedGb.toFixed(2)} / {storage.totalGb} GB
+            Upgrade
           </button>
         </div>
 
-        {/* Frosted Search Bar + Filter Circle Button */}
+        {/* White Connected WhatsApp Number Status Card Inside Hero */}
+        <button
+          type="button"
+          onClick={() => setActiveModule('WhatsApp Account')}
+          className="w-full rounded-2xl bg-white/95 dark:bg-[#191532] px-4 py-3.5 flex items-center justify-between gap-3 shadow-sm hover:bg-white transition-colors cursor-pointer text-left"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <MessageCircle className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                {primaryWa ? 'Connected Number' : 'WhatsApp Cloud API'}
+              </div>
+              <div className="text-sm font-extrabold text-[#18132a] dark:text-white font-mono-num truncate">
+                {primaryWa
+                  ? `${primaryWa.display_phone || primaryWa.business_name || 'WhatsApp Business'} · ${
+                      primaryWa.verify_status === 'connected' ? 'Approved' : primaryWa.verify_status
+                    }`
+                  : 'Tap to connect your WhatsApp Business number'}
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+
+        {/* Search Modules Bar + Category Filter Button */}
         <div className="flex items-center gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-white/85 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -222,85 +340,34 @@ export function WorkspaceModulesView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search modules, inbox, CRM..."
-              className="w-full wbc-glass pl-11 pr-4 py-3 rounded-full text-sm text-white placeholder:text-white/75 focus:outline-none focus:ring-2 focus:ring-white/60"
+              className="w-full wbc-glass pl-11 pr-4 py-2.5 rounded-2xl text-sm text-white placeholder:text-white/75 focus:outline-none focus:ring-2 focus:ring-white/60"
             />
           </div>
           <button
             type="button"
             onClick={() => setShowFilters((v) => !v)}
             aria-label="Toggle module category filters"
-            className={`w-11 h-11 rounded-full wbc-glass flex items-center justify-center text-white shrink-0 transition-transform active:scale-95 cursor-pointer ${
+            className={`w-11 h-11 rounded-2xl wbc-glass flex items-center justify-center text-white shrink-0 transition-transform active:scale-95 cursor-pointer ${
               showFilters || category !== 'All' ? 'ring-2 ring-white/80' : ''
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
           </button>
         </div>
-
-        {/* 3 Pastel Highlight Tiles (Inbox / Contacts / Campaigns — 100% Live Counts) */}
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-          <button
-            type="button"
-            onClick={() => onGoToTab('Inbox')}
-            className="wbc-tile-apricot rounded-[22px] p-3.5 sm:p-5 text-left relative overflow-hidden min-h-[104px] sm:min-h-[124px] flex flex-col justify-between shadow-sm hover:scale-[1.01] transition-transform cursor-pointer"
-          >
-            <div>
-              <div className="text-sm sm:text-base font-bold text-[#111318]">Inbox</div>
-              <div className="text-[11px] sm:text-xs font-semibold text-slate-600 font-mono-num mt-0.5">
-                {hubCounts.conversations} Threads
-              </div>
-            </div>
-            <div className="self-end w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#e6612d] text-white flex items-center justify-center shadow-xs">
-              <Zap className="w-4 h-4" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveModule('Contacts')}
-            className="wbc-tile-mint rounded-[22px] p-3.5 sm:p-5 text-left relative overflow-hidden min-h-[104px] sm:min-h-[124px] flex flex-col justify-between shadow-sm hover:scale-[1.01] transition-transform cursor-pointer"
-          >
-            <div>
-              <div className="text-sm sm:text-base font-bold text-[#111318]">Contacts</div>
-              <div className="text-[11px] sm:text-xs font-semibold text-slate-600 font-mono-num mt-0.5">
-                {hubCounts.contacts} Saved
-              </div>
-            </div>
-            <div className="self-end w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#159950] text-white flex items-center justify-center shadow-xs">
-              <FolderOpen className="w-4 h-4" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveModule('Campaigns')}
-            className="wbc-tile-lavender rounded-[22px] p-3.5 sm:p-5 text-left relative overflow-hidden min-h-[104px] sm:min-h-[124px] flex flex-col justify-between shadow-sm hover:scale-[1.01] transition-transform cursor-pointer"
-          >
-            <div>
-              <div className="text-sm sm:text-base font-bold text-[#111318]">Campaigns</div>
-              <div className="text-[11px] sm:text-xs font-semibold text-slate-600 font-mono-num mt-0.5">
-                {hubCounts.campaigns} Runs
-              </div>
-            </div>
-            <div className="self-end w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#8b5cf6] text-white flex items-center justify-center shadow-xs">
-              <Megaphone className="w-4 h-4" />
-            </div>
-          </button>
-        </div>
       </section>
 
       {/* Optional Category Filter Strip */}
       {(showFilters || category !== 'All') && (
-        <div className="flex items-center gap-1.5 p-1.5 wbc-card rounded-full overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1.5 p-1.5 wbc-card rounded-2xl overflow-x-auto no-scrollbar">
           {(['All', 'Messaging', 'Automation', 'Commerce', 'Platform'] as CategoryFilter[]).map(
             (cat) => (
               <button
                 key={cat}
                 onClick={() => setCategory(cat)}
-                className={`px-4 py-2 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                className={`px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   category === cat
-                    ? 'bg-[#111318] text-white dark:bg-white dark:text-[#111318] shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-[#111318] dark:hover:text-white'
+                    ? 'bg-[#7c3aed] text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-[#6d28d9] dark:hover:text-white'
                 }`}
               >
                 {cat}
@@ -310,40 +377,64 @@ export function WorkspaceModulesView({
         </div>
       )}
 
-      {/* Split Desktop Overview: Live WhatsApp Chats + Quick Channel Connect */}
+      {/* 3x3 Reference Square Tile Grid for Primary Real Shortcuts */}
+      <div className="grid grid-cols-3 lg:grid-cols-9 gap-2.5 sm:gap-3">
+        {quickTiles.map((tile) => (
+          <button
+            key={tile.label}
+            type="button"
+            onClick={tile.onClick}
+            className="wbc-card p-3 sm:p-3.5 flex flex-col items-center justify-center text-center gap-2 hover:border-[#7c3aed]/40 hover:-translate-y-0.5 transition-all cursor-pointer min-h-[92px]"
+          >
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${tile.tone}`}>
+              {tile.icon}
+            </div>
+            <div className="min-w-0 w-full">
+              <div className="text-xs font-bold text-[#18132a] dark:text-white truncate">
+                {tile.label}
+              </div>
+              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {tile.sub}
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Split Desktop Overview: Recent WhatsApp Chats + Quick Channel Connect */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 space-y-2.5">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Unread WhatsApp Chats
+              Recent WhatsApp Chats
             </h2>
             <button
               type="button"
               onClick={() => onGoToTab('Inbox')}
-              className="text-xs font-semibold text-[#6e73e8] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#7c3aed] hover:underline cursor-pointer"
             >
               Open Inbox
             </button>
           </div>
 
-          <div className="wbc-card overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div className="wbc-card overflow-hidden divide-y divide-violet-100/70 dark:divide-violet-900/40">
             {hubLoading ? (
               <div className="p-5 flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 className="w-4 h-4 animate-spin text-[#6e73e8]" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#7c3aed]" />
                 <span>Syncing WhatsApp conversations...</span>
               </div>
             ) : recentConvos.length === 0 ? (
               <div className="p-5 text-sm text-slate-500 dark:text-slate-400">
-                No WhatsApp messages yet. Register your WhatsApp Business number below to start messaging customers.
+                No WhatsApp messages yet. Connect your WhatsApp Business number to start messaging customers.
               </div>
             ) : (
               recentConvos.map((convo, index) => {
                 const name = convo.contacts?.name || convo.contacts?.phone || 'Customer';
                 const avatarTones = [
-                  'bg-[#ffe3dc] text-[#c84321]',
-                  'bg-[#e2ecff] text-[#3a5cd4]',
-                  'bg-[#dcf7e8] text-[#117a41]',
-                  'bg-[#f1e5ff] text-[#7338c9]',
+                  'bg-[#f3eefe] text-[#6d28d9]',
+                  'bg-[#e8f0fe] text-[#4338ca]',
+                  'bg-[#e6f9ef] text-[#059669]',
+                  'bg-[#fce7f3] text-[#be185d]',
                 ];
                 return (
                   <button
@@ -353,7 +444,7 @@ export function WorkspaceModulesView({
                       setInitialConvoId(convo.id);
                       setActiveModule('Shared Inbox');
                     }}
-                    className="w-full px-5 py-3.5 flex items-center justify-between gap-3.5 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                    className="w-full px-5 py-3.5 flex items-center justify-between gap-3.5 text-left hover:bg-violet-50/50 dark:hover:bg-violet-950/30 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div
@@ -364,7 +455,7 @@ export function WorkspaceModulesView({
                         {getInitials(name)}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                        <div className="text-sm font-bold text-[#18132a] dark:text-white truncate">
                           {name}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
@@ -372,9 +463,7 @@ export function WorkspaceModulesView({
                         </div>
                       </div>
                     </div>
-                    <div className="w-7 h-7 rounded-full bg-[#111318] dark:bg-white text-white dark:text-[#111318] text-[11px] font-bold font-mono-num flex items-center justify-center shrink-0">
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                   </button>
                 );
               })
@@ -385,31 +474,31 @@ export function WorkspaceModulesView({
         {/* Channel & Quick Actions Column */}
         <div className="lg:col-span-5 space-y-2.5">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
-            Channels & Quick Actions
+            Channels &amp; Support
           </h2>
 
           <div className="space-y-3">
             <button
               type="button"
               onClick={() => setActiveModule('WhatsApp Account')}
-              className="w-full wbc-card px-5 py-4 flex items-center justify-between gap-3 hover:border-[#6e73e8]/50 transition-colors cursor-pointer"
+              className="w-full wbc-card px-5 py-4 flex items-center justify-between gap-3 hover:border-[#7c3aed]/50 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#f2f3f8] dark:bg-slate-800 flex items-center justify-center text-[#111318] dark:text-white">
+                <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-300">
                   <Plus className="w-4 h-4" />
                 </div>
                 <div className="text-left">
-                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  <div className="text-sm font-bold text-[#18132a] dark:text-white">
                     {hubCounts.waConnected > 0 ? 'Manage WhatsApp Numbers' : 'Connect WhatsApp'}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {hubCounts.waConnected > 0
-                      ? `${hubCounts.waConnected} WhatsApp number active`
+                      ? `${hubCounts.waConnected} WhatsApp number linked`
                       : 'Create Business Portfolio, WABA & verify phone in Meta popup'}
                   </div>
                 </div>
               </div>
-              <span className="w-7 h-7 rounded-full bg-[#111318] dark:bg-white text-white dark:text-[#111318] text-xs font-bold font-mono-num flex items-center justify-center shrink-0">
+              <span className="text-xs font-bold font-mono-num text-[#7c3aed] dark:text-violet-300 shrink-0">
                 {hubCounts.waConnected}
               </span>
             </button>
@@ -417,14 +506,14 @@ export function WorkspaceModulesView({
             <button
               type="button"
               onClick={() => onGoToTab('Help')}
-              className="w-full wbc-card px-5 py-4 flex items-center justify-between gap-3 hover:border-[#6e73e8]/50 transition-colors cursor-pointer"
+              className="w-full wbc-card px-5 py-4 flex items-center justify-between gap-3 hover:border-[#7c3aed]/50 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full wbc-tile-lavender flex items-center justify-center text-[#7c3aed]">
+                <div className="w-10 h-10 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 flex items-center justify-center text-[#7c3aed] dark:text-violet-300">
                   <MessageSquare className="w-4 h-4" />
                 </div>
                 <div className="text-left">
-                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  <div className="text-sm font-bold text-[#18132a] dark:text-white">
                     Live Support Helpline
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -438,7 +527,7 @@ export function WorkspaceModulesView({
         </div>
       </div>
 
-      {/* 26 Workspace Modules Grid */}
+      {/* All Workspace Modules Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -448,7 +537,7 @@ export function WorkspaceModulesView({
             <button
               type="button"
               onClick={() => setCategory('All')}
-              className="text-xs font-semibold text-[#6e73e8] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#7c3aed] hover:underline cursor-pointer"
             >
               Show all
             </button>
@@ -462,14 +551,14 @@ export function WorkspaceModulesView({
               <button
                 key={mod.id}
                 onClick={() => setActiveModule(mod.id)}
-                className="text-left wbc-card hover:border-[#6e73e8]/50 p-4 sm:p-5 transition-all hover:-translate-y-0.5 cursor-pointer group flex items-start justify-between gap-3"
+                className="text-left wbc-card hover:border-[#7c3aed]/45 p-4 sm:p-5 transition-all hover:-translate-y-0.5 cursor-pointer group flex items-start justify-between gap-3"
               >
                 <div className="min-w-0 space-y-2">
-                  <div className={`w-9 h-9 rounded-full flex items-center justify-center ${style.bg}`}>
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${style.bg}`}>
                     {style.icon}
                   </div>
                   <div>
-                    <div className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#6e73e8] transition-colors truncate">
+                    <div className="text-sm font-bold text-[#18132a] dark:text-white group-hover:text-[#7c3aed] transition-colors truncate">
                       {mod.name}
                     </div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
@@ -477,7 +566,7 @@ export function WorkspaceModulesView({
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#6e73e8] shrink-0 mt-1 transition-colors" />
+                <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#7c3aed] shrink-0 mt-1 transition-colors" />
               </button>
             );
           })}
@@ -866,9 +955,9 @@ function ModuleDetailWorkspace({
     }
   }
   const inputCls =
-    'px-4 py-2.5 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]';
+    'px-4 py-2.5 text-sm rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-[#faf8ff] dark:bg-[#1e1a36] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#7c3aed]';
   const primaryBtnCls =
-    'px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1f232e] dark:bg-[#6e73e8] dark:hover:bg-[#5c62d8] text-white text-sm font-semibold cursor-pointer transition-colors disabled:opacity-50';
+    'px-5 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-50';
 
   const filteredConversations = conversations.filter((c) => {
     if (inboxFilter === 'all') return true;
@@ -877,27 +966,26 @@ function ModuleDetailWorkspace({
   });
 
   const activeThread = conversations.find((c) => c.id === selectedConvo) || null;
-  const gradClasses = ['wbc-grad-coral', 'wbc-grad-ocean', 'wbc-grad-violet'];
 
   return (
     <div className="space-y-5">
-      {/* Apple Detail Header */}
-      <div className="flex items-center justify-between gap-4">
+      {/* Lavender Header */}
+      <div className="wbc-hero-wash rounded-[24px] p-4 sm:p-5 flex items-center justify-between gap-4 text-white shadow-sm">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full wbc-card text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-[#111318] cursor-pointer"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl wbc-glass text-xs font-bold text-white hover:bg-white/30 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>All modules</span>
+          <span>Back</span>
         </button>
-        <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+        <h2 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
           {moduleId}
         </h2>
       </div>
 
       {loading ? (
         <div className="wbc-card p-12 flex items-center justify-center gap-2 text-sm text-slate-500">
-          <Loader2 className="w-4 h-4 animate-spin text-[#6e73e8]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#7c3aed]" />
           <span>Loading {moduleId}...</span>
         </div>
       ) : (
@@ -906,18 +994,18 @@ function ModuleDetailWorkspace({
             <div className="space-y-5">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {[
-                  { label: 'Contacts', value: counts.contacts, tone: 'wbc-tile-mint text-[#117a41]' },
-                  { label: 'Conversations', value: counts.conversations, tone: 'wbc-tile-apricot text-[#c84321]' },
-                  { label: 'Campaigns', value: counts.campaigns, tone: 'wbc-tile-lavender text-[#6b2fd6]' },
+                  { label: 'Contacts', value: counts.contacts, tone: 'wbc-card text-[#6d28d9]' },
+                  { label: 'Conversations', value: counts.conversations, tone: 'wbc-card text-[#7c3aed]' },
+                  { label: 'Campaigns', value: counts.campaigns, tone: 'wbc-card text-[#9333ea]' },
                   { label: 'Active Deals', value: counts.deals, tone: 'wbc-card' },
                   { label: 'Templates', value: counts.templates, tone: 'wbc-card' },
                   { label: 'Automations', value: counts.automations, tone: 'wbc-card' },
                   { label: 'Payment Links', value: counts.paymentLinks, tone: 'wbc-card' },
                   { label: 'Storage Used (GB)', value: storage.usedGb.toFixed(2), tone: 'wbc-card' },
                 ].map((stat) => (
-                  <div key={stat.label} className={`${stat.tone} rounded-[22px] p-5 border border-slate-200/70 dark:border-slate-800`}>
-                    <div className="text-xs font-semibold opacity-75">{stat.label}</div>
-                    <div className="mt-2 text-2xl font-extrabold font-mono-num">
+                  <div key={stat.label} className={`${stat.tone} p-5`}>
+                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{stat.label}</div>
+                    <div className="mt-2 text-2xl font-extrabold font-mono-num text-[#18132a] dark:text-white">
                       {stat.value}
                     </div>
                   </div>
@@ -938,21 +1026,20 @@ function ModuleDetailWorkspace({
                   onClick={() => onGoToTab('My Plan')}
                   className={primaryBtnCls}
                 >
-                  Manage Plan & Vault
+                  Manage Plan &amp; Vault
                 </button>
               </div>
             </div>
           )}
 
-          {/* Apple-Inbox Conversation Feed + Thread View (Matching Reference Center Screen) */}
+          {/* Clean White Conversation Feed + Royal Violet Thread View */}
           {(moduleId === 'Shared Inbox' || moduleId === 'Instagram' || moduleId === 'Voice / Calling') && (
             <div className="space-y-4">
-              {/* Segmented Obsidian Switcher */}
               <div className="flex items-center justify-between gap-3">
-                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#efeff5] dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+                <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#f3eefe] dark:bg-[#1d1836] border border-violet-200/70 dark:border-violet-800/40">
                   {(
                     [
-                      { id: 'all', label: 'Ongoing', count: conversations.length },
+                      { id: 'all', label: 'All', count: conversations.length },
                       {
                         id: 'open',
                         label: 'Open',
@@ -960,7 +1047,7 @@ function ModuleDetailWorkspace({
                       },
                       {
                         id: 'closed',
-                        label: 'Completed',
+                        label: 'Closed',
                         count: conversations.filter((c) => c.status === 'closed').length,
                       },
                     ] as const
@@ -971,21 +1058,15 @@ function ModuleDetailWorkspace({
                         key={seg.id}
                         type="button"
                         onClick={() => setInboxFilter(seg.id)}
-                        className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                           active
-                            ? 'bg-[#111318] text-white dark:bg-white dark:text-[#111318] shadow-xs'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-[#111318]'
+                            ? 'bg-[#7c3aed] text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-[#6d28d9]'
                         }`}
                       >
                         <span>{seg.label}</span>
-                        <span
-                          className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono-num ${
-                            active
-                              ? 'bg-white/20 text-white dark:bg-slate-900/15 dark:text-[#111318]'
-                              : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                          }`}
-                        >
-                          {seg.count}
+                        <span className="text-[11px] font-mono-num opacity-80">
+                          ({seg.count})
                         </span>
                       </button>
                     );
@@ -994,10 +1075,9 @@ function ModuleDetailWorkspace({
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* Gradient Feed Cards Column */}
-                <div className="lg:col-span-5 space-y-3.5 max-h-[540px] overflow-y-auto pr-0.5">
+                <div className="lg:col-span-5 wbc-card overflow-hidden divide-y divide-violet-100/70 dark:divide-violet-900/40 max-h-[540px] overflow-y-auto">
                   {filteredConversations.length === 0 ? (
-                    <div className="wbc-card p-6 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <div className="p-6 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       No WhatsApp conversations in this filter yet. Start a new chat from your Inbox or register your WhatsApp number first.
                     </div>
                   ) : (
@@ -1005,58 +1085,52 @@ function ModuleDetailWorkspace({
                       const name = c.contacts?.name || c.contacts?.phone || 'Customer';
                       const phone = c.contacts?.phone || 'WhatsApp';
                       const isSelected = selectedConvo === c.id;
-                      const gradCls = gradClasses[idx % gradClasses.length];
+                      const tones = [
+                        'bg-[#f3eefe] text-[#6d28d9]',
+                        'bg-[#e8f0fe] text-[#4338ca]',
+                        'bg-[#e6f9ef] text-[#059669]',
+                        'bg-[#fce7f3] text-[#be185d]',
+                      ];
                       const timeStr = new Date(c.last_message_at).toLocaleTimeString([], {
                         hour: '2-digit',
                         minute: '2-digit',
                       });
 
                       return (
-                        <div key={c.id} className="space-y-1.5">
-                          <div className="flex items-center justify-between px-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            <span># WhatsApp · {phone}</span>
-                            <span className="font-mono-num">{timeStr}</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedConvo(c.id)}
-                            className={`w-full text-left rounded-[22px] p-4 sm:p-5 text-white transition-all cursor-pointer ${gradCls} ${
-                              isSelected
-                                ? 'ring-3 ring-[#111318] dark:ring-white shadow-lg'
-                                : 'opacity-95 hover:opacity-100 shadow-sm'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-10 h-10 rounded-full bg-white/25 backdrop-blur-sm flex items-center justify-center text-xs font-bold text-white shrink-0">
-                                  {getInitials(name)}
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="text-sm font-bold truncate">{name}</div>
-                                  <div className="text-[11px] font-mono-num text-white/80">
-                                    {timeStr}
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="px-2.5 py-0.5 rounded-full bg-white text-[#111318] text-[11px] font-bold shrink-0">
-                                {c.status === 'closed' ? 'Done' : 'New'}
-                              </span>
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setSelectedConvo(c.id)}
+                          className={`w-full text-left px-4 py-3.5 transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                            isSelected
+                              ? 'bg-[#f3eefe]/90 dark:bg-violet-950/50'
+                              : 'hover:bg-violet-50/40 dark:hover:bg-violet-950/20'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                tones[idx % tones.length]
+                              }`}
+                            >
+                              {getInitials(name)}
                             </div>
-
-                            <p className="mt-3 text-xs sm:text-sm text-white/95 line-clamp-2 leading-relaxed">
-                              {c.last_preview || 'Tap to view WhatsApp thread'}
-                            </p>
-
-                            {isSelected && (
-                              <div className="mt-3 rounded-2xl bg-white/22 backdrop-blur-sm px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold">
-                                <span className="truncate">Active thread · {phone}</span>
-                                <span className="font-mono-num uppercase text-[10px] tracking-wide">
-                                  {c.status}
-                                </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-[#18132a] dark:text-white truncate">
+                                {name}
                               </div>
-                            )}
-                          </button>
-                        </div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                {c.last_preview || phone}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-[11px] font-mono-num text-slate-400">{timeStr}</div>
+                            <div className="text-[10px] font-bold text-[#7c3aed] dark:text-violet-300 mt-0.5">
+                              {c.status === 'closed' ? 'Closed' : 'Open'}
+                            </div>
+                          </div>
+                        </button>
                       );
                     })
                   )}
@@ -1064,15 +1138,15 @@ function ModuleDetailWorkspace({
 
                 {/* Live Conversation Thread Panel */}
                 <div className="lg:col-span-7 wbc-card flex flex-col h-[540px] overflow-hidden">
-                  <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <div className="px-5 py-4 border-b border-violet-100 dark:border-violet-900/40 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-[#111318] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] text-white flex items-center justify-center text-xs font-bold shrink-0">
                         {activeThread
                           ? getInitials(activeThread.contacts?.name || activeThread.contacts?.phone || 'WA')
                           : 'WA'}
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                        <div className="text-sm font-bold text-[#18132a] dark:text-white truncate">
                           {activeThread
                             ? activeThread.contacts?.name || activeThread.contacts?.phone || 'Customer'
                             : 'Select a conversation'}
@@ -1084,7 +1158,7 @@ function ModuleDetailWorkspace({
                     </div>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-[#f7f8fc] dark:bg-slate-950/50">
+                  <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-[#faf8ff] dark:bg-[#100d1f]">
                     {waMessages.length === 0 ? (
                       <div className="text-center py-20 text-xs text-slate-400">
                         <MessageSquare className="w-7 h-7 mx-auto mb-2 opacity-60" />
@@ -1099,14 +1173,14 @@ function ModuleDetailWorkspace({
                           <div
                             className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-xs ${
                               m.direction === 'outbound'
-                                ? 'bg-[#111318] text-white dark:bg-[#6e73e8]'
-                                : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-100 dark:border-slate-700'
+                                ? 'bg-[#7c3aed] text-white'
+                                : 'bg-white dark:bg-[#1b1733] text-slate-900 dark:text-slate-100 border border-violet-100 dark:border-violet-800/40'
                             }`}
                           >
                             <div>{m.body}</div>
                             <div
                               className={`mt-1 text-[10px] font-mono-num ${
-                                m.direction === 'outbound' ? 'text-white/65' : 'text-slate-400'
+                                m.direction === 'outbound' ? 'text-white/70' : 'text-slate-400'
                               }`}
                             >
                               {new Date(m.created_at).toLocaleTimeString([], {
@@ -1122,7 +1196,7 @@ function ModuleDetailWorkspace({
 
                   <form
                     onSubmit={sendInboxReply}
-                    className="p-3.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex gap-2.5"
+                    className="p-3.5 border-t border-violet-100 dark:border-violet-900/40 bg-white dark:bg-[#161329] flex gap-2.5"
                   >
                     <input
                       type="text"
@@ -1134,7 +1208,7 @@ function ModuleDetailWorkspace({
                     <button
                       type="submit"
                       disabled={busy || !selectedConvo || !replyText.trim()}
-                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#111318] dark:bg-[#6e73e8] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl wbc-btn-primary text-xs font-semibold disabled:opacity-50 cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Send</span>
@@ -1191,11 +1265,11 @@ function ModuleDetailWorkspace({
                     No contacts yet. Add your first opted-in WhatsApp contact above.
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="divide-y divide-violet-100/70 dark:divide-violet-900/40">
                     {contacts.map((c) => (
                       <div key={c.id} className="px-5 py-3.5 flex items-center justify-between gap-4 text-sm">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-full wbc-tile-mint text-[#149e52] flex items-center justify-center text-xs font-bold shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-[#e6f9ef] dark:bg-emerald-950/50 text-[#059669] dark:text-emerald-300 flex items-center justify-center text-xs font-bold shrink-0">
                             {getInitials(c.name)}
                           </div>
                           <div className="min-w-0">
@@ -1241,7 +1315,7 @@ function ModuleDetailWorkspace({
                   className={`w-full ${inputCls}`}
                 />
               </form>
-              <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="wbc-card divide-y divide-violet-100/70 dark:divide-violet-900/40">
                 {templates.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500">No templates created yet.</div>
                 ) : (
@@ -1286,7 +1360,7 @@ function ModuleDetailWorkspace({
                   Create campaign
                 </button>
               </form>
-              <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="wbc-card divide-y divide-violet-100/70 dark:divide-violet-900/40">
                 {campaigns.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500">No campaigns created yet.</div>
                 ) : (
@@ -1339,7 +1413,7 @@ function ModuleDetailWorkspace({
                   <span>Save rule</span>
                 </button>
               </form>
-              <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="wbc-card divide-y divide-violet-100/70 dark:divide-violet-900/40">
                 {automations.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500">No automation rules yet.</div>
                 ) : (
@@ -1385,7 +1459,7 @@ function ModuleDetailWorkspace({
                   Add deal
                 </button>
               </form>
-              <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="wbc-card divide-y divide-violet-100/70 dark:divide-violet-900/40">
                 {deals.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500">No CRM deals yet.</div>
                 ) : (
@@ -1399,7 +1473,7 @@ function ModuleDetailWorkspace({
                       </div>
                       <button
                         onClick={() => advanceDeal(d.id, d.stage)}
-                        className="px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-xl border border-violet-200/80 dark:border-violet-800/50 text-xs font-semibold text-[#6d28d9] dark:text-violet-300 hover:bg-[#f3eefe] dark:hover:bg-violet-950/40 whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Advance stage
                       </button>
@@ -1444,7 +1518,7 @@ function ModuleDetailWorkspace({
                   </button>
                 </form>
               )}
-              <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="wbc-card divide-y divide-violet-100/70 dark:divide-violet-900/40">
                 {moduleId === 'Catalog' ? (
                   catalog.length === 0 ? (
                     <div className="p-8 text-center text-sm text-slate-500">No catalog products yet.</div>
@@ -1503,7 +1577,7 @@ function ModuleDetailWorkspace({
                   Create Razorpay Link
                 </button>
               </form>
-              <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="wbc-card divide-y divide-violet-100/70 dark:divide-violet-900/40">
                 {paymentLinks.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500">No payment links generated yet.</div>
                 ) : (
@@ -1520,7 +1594,7 @@ function ModuleDetailWorkspace({
                           href={p.short_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#6e73e8] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#7c3aed] dark:text-violet-400 hover:underline whitespace-nowrap shrink-0"
                         >
                           <span>Open link</span>
                           <ExternalLink className="w-3.5 h-3.5" />
@@ -1558,7 +1632,7 @@ function ModuleDetailWorkspace({
                   Save English Knowledge Article
                 </button>
               </form>
-              <div className="wbc-card divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="wbc-card divide-y divide-violet-100/70 dark:divide-violet-900/40">
                 {articles.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500">No training articles yet.</div>
                 ) : (
@@ -1585,15 +1659,15 @@ function ModuleDetailWorkspace({
           {moduleId === 'Notifications' && (
             <div className="wbc-card p-6 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full wbc-tile-lavender flex items-center justify-center text-[#7c3aed]">
+                <div className="w-10 h-10 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 flex items-center justify-center text-[#7c3aed] dark:text-violet-300">
                   <Bell className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-base font-bold text-[#18132a] dark:text-white">
                     Push Notifications
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Browser push alerts for incoming WhatsApp & workspace activity
+                    Browser push alerts for incoming WhatsApp &amp; workspace activity
                   </p>
                 </div>
               </div>
@@ -1604,7 +1678,7 @@ function ModuleDetailWorkspace({
                 <button
                   onClick={handleTestPush}
                   disabled={busy}
-                  className="px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-4 py-2.5 rounded-2xl border border-violet-200/80 dark:border-violet-800/50 text-sm font-semibold text-[#6d28d9] dark:text-violet-300 hover:bg-[#f3eefe] dark:hover:bg-violet-950/40 cursor-pointer"
                 >
                   Send Test Push
                 </button>
@@ -1614,8 +1688,8 @@ function ModuleDetailWorkspace({
 
           {moduleId === 'Click-to-WhatsApp' && (
             <div className="wbc-card p-6 space-y-4">
-              <div className="flex items-center gap-2.5 text-base font-bold text-slate-900 dark:text-slate-100">
-                <div className="w-9 h-9 rounded-full wbc-tile-mint flex items-center justify-center text-[#149e52]">
+              <div className="flex items-center gap-2.5 text-base font-bold text-[#18132a] dark:text-white">
+                <div className="w-9 h-9 rounded-full bg-[#e6f9ef] dark:bg-emerald-950/50 flex items-center justify-center text-[#059669] dark:text-emerald-300">
                   <Link2 className="w-4 h-4" />
                 </div>
                 <span>Click-to-WhatsApp Link Generator</span>
@@ -1635,7 +1709,7 @@ function ModuleDetailWorkspace({
                 />
               </div>
               {waMePhone.replace(/\D/g, '') && (
-                <div className="p-3.5 rounded-2xl bg-[#f6f7fb] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs break-all">
+                <div className="p-3.5 rounded-2xl bg-[#faf8ff] dark:bg-[#1e1a36] border border-violet-200/70 dark:border-violet-800/40 font-mono text-xs break-all text-[#18132a] dark:text-slate-100">
                   {`https://wa.me/${waMePhone.replace(/\D/g, '')}?text=${encodeURIComponent(waMeText)}`}
                 </div>
               )}
@@ -1645,26 +1719,26 @@ function ModuleDetailWorkspace({
           {moduleId === 'Team' && (
             <div className="wbc-card p-6 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#eef0fd] text-[#555bd6] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 text-[#6d28d9] dark:text-violet-300 flex items-center justify-center">
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-base font-bold text-[#18132a] dark:text-white">
                     Workspace Team
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Active workspace member & Shared Inbox access
+                    Active workspace member &amp; Shared Inbox access
                   </p>
                 </div>
               </div>
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3">
+              <div className="rounded-2xl border border-violet-200/70 dark:border-violet-800/40 bg-[#faf8ff] dark:bg-[#1e1a36] p-4 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  <div className="text-sm font-bold text-[#18132a] dark:text-white">
                     {profile.full_name || profile.email}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">{profile.email}</div>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 text-xs font-semibold">
+                <span className="text-xs font-bold text-[#059669] dark:text-emerald-400 whitespace-nowrap shrink-0">
                   Workspace Owner
                 </span>
               </div>
@@ -1674,12 +1748,12 @@ function ModuleDetailWorkspace({
           {moduleId === 'Security' && (
             <div className="wbc-card p-6 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#eef0fd] text-[#555bd6] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 text-[#6d28d9] dark:text-violet-300 flex items-center justify-center">
                   <Shield className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                    Privacy & Data Protection
+                  <h3 className="text-base font-bold text-[#18132a] dark:text-white">
+                    Privacy &amp; Data Protection
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Encrypted credential vault and workspace data isolation
@@ -1694,7 +1768,7 @@ function ModuleDetailWorkspace({
                 onClick={() => onGoToTab('Terms')}
                 className={primaryBtnCls}
               >
-                View Privacy & Terms
+                View Privacy &amp; Terms
               </button>
             </div>
           )}

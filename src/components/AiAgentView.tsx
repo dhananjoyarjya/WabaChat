@@ -54,15 +54,18 @@ export function AiAgentView({ profile, subscription, onUpgradeClick, onToast }: 
               <Lock className="w-5 h-5 text-white" />
             </div>
             <div className="space-y-3">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white/90">
+                <span>Grand Master Exclusive · ₹1,999/mo</span>
+              </div>
               <h2 className="text-xl font-extrabold tracking-tight">
-                Multi-Language AI Agent
+                AI Assistant
               </h2>
               <p className="text-sm text-white/90 leading-relaxed">
                 Available exclusively on the Grand Master plan (₹1,999/month). Connect Gemini, ChatGPT / OpenAI, or Grok, train your agent in English, and reply automatically in your customer&apos;s language.
               </p>
               <button
                 onClick={onUpgradeClick}
-                className="min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1e222e] text-white text-sm font-semibold cursor-pointer shadow-sm"
+                className="min-h-[44px] px-5 py-2.5 rounded-2xl bg-white text-[#6d28d9] hover:bg-violet-50 text-sm font-bold cursor-pointer shadow-sm"
               >
                 Upgrade to Grand Master
               </button>
@@ -120,7 +123,13 @@ export function AiAgentView({ profile, subscription, onUpgradeClick, onToast }: 
   }
 
   const inputCls =
-    'w-full px-4 py-2.5 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]';
+    'w-full px-4 py-2.5 text-sm rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-[#faf8ff] dark:bg-[#1e1a36] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#7c3aed]';
+
+  const providers: Array<{ id: 'Gemini' | 'ChatGPT / OpenAI' | 'Grok'; note: string }> = [
+    { id: 'Gemini', note: 'Google Gemini models' },
+    { id: 'ChatGPT / OpenAI', note: 'OpenAI GPT models' },
+    { id: 'Grok', note: 'xAI Grok models' },
+  ];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -130,33 +139,54 @@ export function AiAgentView({ profile, subscription, onUpgradeClick, onToast }: 
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full wbc-tile-lavender flex items-center justify-center text-[#7c3aed]">
+            <div className="w-10 h-10 rounded-xl bg-[#f3eefe] dark:bg-violet-950/60 flex items-center justify-center text-[#7c3aed] dark:text-violet-300">
               <Bot className="w-5 h-5" />
             </div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              AI Provider Connection
-            </h2>
+            <div>
+              <h2 className="text-base font-bold text-[#18132a] dark:text-slate-100">
+                Choose AI Model
+              </h2>
+              {configuredProvider && (
+                <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  Active: {configuredProvider}
+                </div>
+              )}
+            </div>
           </div>
-          {configuredProvider && (
-            <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-              Active: {configuredProvider}
-            </span>
-          )}
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#7c3aed] dark:text-violet-300">
+            PRO
+          </span>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-            Provider
-          </label>
-          <select
-            value={provider}
-            onChange={(e) => setProvider(e.target.value as 'Gemini' | 'ChatGPT / OpenAI' | 'Grok')}
-            className={inputCls}
-          >
-            <option value="Gemini">Gemini</option>
-            <option value="ChatGPT / OpenAI">ChatGPT / OpenAI</option>
-            <option value="Grok">Grok</option>
-          </select>
+        {/* Clean White Radio-Selectable Cards (Real 3 Providers Only) */}
+        <div className="space-y-2">
+          {providers.map((p) => {
+            const selected = provider === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setProvider(p.id)}
+                className={`w-full px-4 py-3 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all cursor-pointer ${
+                  selected
+                    ? 'border-[#7c3aed] bg-[#f8f5ff] dark:bg-violet-950/40 ring-1 ring-[#7c3aed]'
+                    : 'border-violet-100 dark:border-violet-900/50 bg-white dark:bg-[#1b1733] hover:border-violet-300'
+                }`}
+              >
+                <div>
+                  <div className="text-sm font-bold text-[#18132a] dark:text-white">{p.id}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{p.note}</div>
+                </div>
+                <span
+                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    selected ? 'border-[#7c3aed]' : 'border-slate-300 dark:border-slate-600'
+                  }`}
+                >
+                  {selected && <span className="w-2.5 h-2.5 rounded-full bg-[#7c3aed]" />}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <div>
@@ -177,7 +207,7 @@ export function AiAgentView({ profile, subscription, onUpgradeClick, onToast }: 
             English training prompt
           </label>
           <textarea
-            rows={4}
+            rows={3}
             value={systemPrompt}
             onChange={(e) => setSystemPrompt(e.target.value)}
             className={inputCls}
@@ -187,20 +217,22 @@ export function AiAgentView({ profile, subscription, onUpgradeClick, onToast }: 
           </p>
         </div>
 
-        <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+        <label className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#faf8ff] dark:bg-[#1e1a36] border border-violet-100 dark:border-violet-900/50 cursor-pointer">
+          <span className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Enable automatic replies on inbound WhatsApp messages
+          </span>
           <input
             type="checkbox"
             checked={autoReply}
             onChange={(e) => setAutoReply(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-300 text-[#6e73e8]"
+            className="w-4 h-4 rounded border-violet-300 text-[#7c3aed] focus:ring-[#7c3aed]"
           />
-          <span>Enable automatic replies on inbound WhatsApp messages</span>
         </label>
 
         <button
           type="submit"
           disabled={saving}
-          className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1e222e] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-60"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           <span>Connect AI Agent</span>
@@ -212,7 +244,7 @@ export function AiAgentView({ profile, subscription, onUpgradeClick, onToast }: 
         className="wbc-card p-6 space-y-4 flex flex-col"
       >
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="text-base font-bold text-[#18132a] dark:text-slate-100">
             Multi-Language Reply Sandbox
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -243,7 +275,7 @@ export function AiAgentView({ profile, subscription, onUpgradeClick, onToast }: 
             Sample customer inquiry
           </label>
           <textarea
-            rows={3}
+            rows={4}
             value={testPrompt}
             onChange={(e) => setTestPrompt(e.target.value)}
             placeholder="e.g. नमस्ते, क्या यह प्रोडक्ट स्टॉक में है?"
@@ -254,14 +286,14 @@ export function AiAgentView({ profile, subscription, onUpgradeClick, onToast }: 
         <button
           type="submit"
           disabled={testing || !configuredProvider || !testPrompt.trim()}
-          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] dark:bg-white text-white dark:text-[#111318] text-sm font-semibold disabled:opacity-50 cursor-pointer"
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold disabled:opacity-50 cursor-pointer"
         >
           {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           <span>Generate Live Reply</span>
         </button>
 
         {testReply && (
-          <div className="mt-2 p-4 rounded-2xl wbc-grad-ocean text-white text-sm whitespace-pre-wrap shadow-sm">
+          <div className="mt-2 p-4 rounded-2xl bg-[#7c3aed] text-white text-sm whitespace-pre-wrap shadow-sm">
             {testReply}
           </div>
         )}

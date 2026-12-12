@@ -342,7 +342,7 @@ export function WhatsAppOnboardingView({
               type="button"
               onClick={handleConnectWhatsApp}
               disabled={phase === 'opening_popup' || loadingConfig}
-              className="min-h-[48px] inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-[#111318] hover:bg-[#1e222e] text-white text-sm font-bold shadow-md cursor-pointer disabled:opacity-60 transition-colors"
+              className="min-h-[48px] inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-white text-[#6d28d9] hover:bg-violet-50 text-sm font-bold shadow-md cursor-pointer disabled:opacity-60 transition-colors"
             >
               {phase === 'opening_popup' || loadingConfig ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -378,11 +378,11 @@ export function WhatsAppOnboardingView({
       {/* Step 4: Backend Token Exchange & Setup Loading State */}
       {phase === 'setting_up' && (
         <div className="wbc-card p-8 sm:p-10 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-full bg-[#eef0fd] dark:bg-indigo-950/60 text-[#555bd6] dark:text-indigo-300 flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto rounded-full bg-[#f3eefe] dark:bg-violet-950/60 text-[#7c3aed] dark:text-violet-300 flex items-center justify-center">
             <Loader2 className="w-7 h-7 animate-spin" />
           </div>
           <div className="space-y-1.5">
-            <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+            <h3 className="text-lg font-extrabold text-[#18132a] dark:text-white">
               Setting up your WhatsApp connection...
             </h3>
             <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
@@ -432,7 +432,7 @@ export function WhatsAppOnboardingView({
                 >
                   {justConnectedMeta.label}
                 </div>
-                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-lg font-extrabold text-[#18132a] dark:text-white">
                   {justConnected.business_name || 'WhatsApp Business Account'}
                 </h3>
                 <p className="text-sm font-mono-num text-slate-600 dark:text-slate-300 mt-0.5">
@@ -449,7 +449,7 @@ export function WhatsAppOnboardingView({
                 <button
                   type="button"
                   onClick={onOpenInbox}
-                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1f232e] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Open Inbox</span>
@@ -459,7 +459,7 @@ export function WhatsAppOnboardingView({
                 <button
                   type="button"
                   onClick={handleConnectWhatsApp}
-                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1f232e] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold cursor-pointer"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>Reconnect / Fix in Meta</span>
@@ -471,23 +471,23 @@ export function WhatsAppOnboardingView({
                   setJustConnected(null);
                   setPhase('idle');
                 }}
-                className="min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-2xl border border-violet-200 dark:border-violet-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-950/40 cursor-pointer"
               >
                 Connect Another Number
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-            <div className="rounded-2xl bg-[#f6f7fb] dark:bg-slate-900 px-4 py-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-violet-100 dark:border-violet-900/40 text-xs">
+            <div className="rounded-2xl bg-[#faf8ff] dark:bg-[#1e1a36] px-4 py-3">
               <div className="text-slate-500 dark:text-slate-400">WABA ID</div>
-              <div className="font-mono-num font-bold text-slate-900 dark:text-white mt-0.5">
+              <div className="font-mono-num font-bold text-[#18132a] dark:text-white mt-0.5">
                 {justConnected.waba_id}
               </div>
             </div>
-            <div className="rounded-2xl bg-[#f6f7fb] dark:bg-slate-900 px-4 py-3">
+            <div className="rounded-2xl bg-[#faf8ff] dark:bg-[#1e1a36] px-4 py-3">
               <div className="text-slate-500 dark:text-slate-400">Phone Number ID</div>
-              <div className="font-mono-num font-bold text-slate-900 dark:text-white mt-0.5">
+              <div className="font-mono-num font-bold text-[#18132a] dark:text-white mt-0.5">
                 {justConnected.phone_number_id}
               </div>
             </div>
@@ -503,7 +503,7 @@ export function WhatsAppOnboardingView({
               <AlertCircle className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-[#18132a] dark:text-white">
                 WhatsApp connection was not completed
               </h3>
               <p className="text-sm text-rose-700 dark:text-rose-300 leading-relaxed">
@@ -516,7 +516,7 @@ export function WhatsAppOnboardingView({
             <button
               type="button"
               onClick={handleConnectWhatsApp}
-              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1f232e] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Retry Connect WhatsApp</span>
@@ -527,7 +527,7 @@ export function WhatsAppOnboardingView({
                 setErrorMessage('');
                 setPhase('idle');
               }}
-              className="min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              className="min-h-[44px] px-4 py-2.5 rounded-2xl border border-violet-200 dark:border-violet-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 cursor-pointer"
             >
               Back
             </button>
@@ -545,17 +545,17 @@ export function WhatsAppOnboardingView({
             type="button"
             onClick={() => loadData(true)}
             disabled={syncingStatus || loadingAccounts}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161329] border border-violet-100 dark:border-violet-900/50 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-950/40 disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncingStatus ? 'animate-spin' : ''}`} />
             <span>{syncingStatus ? 'Syncing with Meta...' : 'Refresh Status'}</span>
           </button>
         </div>
 
-        <div className="wbc-card overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="wbc-card overflow-hidden divide-y divide-violet-100/70 dark:divide-violet-900/40">
           {loadingAccounts ? (
             <div className="p-6 flex items-center gap-2 text-xs text-slate-500">
-              <Loader2 className="w-4 h-4 animate-spin text-[#6e73e8]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[#7c3aed]" />
               <span>Checking live Meta verification status...</span>
             </div>
           ) : accounts.length === 0 ? (
@@ -570,7 +570,7 @@ export function WhatsAppOnboardingView({
                 <div key={acc.id} className="p-5 space-y-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                      <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                      <div className="font-bold text-[#18132a] dark:text-slate-100 text-sm">
                         {acc.business_name || 'WhatsApp Business'} ·{' '}
                         <span className="font-mono-num">{acc.display_phone || acc.phone_number_id}</span>
                       </div>
@@ -599,7 +599,7 @@ export function WhatsAppOnboardingView({
                         <button
                           type="button"
                           onClick={handleConnectWhatsApp}
-                          className="px-3 py-1 rounded-lg bg-[#111318] dark:bg-[#6e73e8] text-white text-xs font-semibold cursor-pointer"
+                          className="px-3 py-1 rounded-lg wbc-btn-primary text-xs font-semibold cursor-pointer"
                         >
                           Reconnect
                         </button>
@@ -623,25 +623,25 @@ export function WhatsAppOnboardingView({
 
                   {d && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                      <div className="rounded-xl bg-[#f6f7fb] dark:bg-slate-900 px-3 py-2">
+                      <div className="rounded-xl bg-[#faf8ff] dark:bg-[#1e1a36] px-3 py-2">
                         <div className="text-slate-400 font-medium">Phone Status</div>
                         <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 uppercase">
                           {formatMetaField(d.phoneStatus)}
                         </div>
                       </div>
-                      <div className="rounded-xl bg-[#f6f7fb] dark:bg-slate-900 px-3 py-2">
+                      <div className="rounded-xl bg-[#faf8ff] dark:bg-[#1e1a36] px-3 py-2">
                         <div className="text-slate-400 font-medium">Display Name</div>
                         <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 uppercase">
                           {formatMetaField(d.nameStatus)}
                         </div>
                       </div>
-                      <div className="rounded-xl bg-[#f6f7fb] dark:bg-slate-900 px-3 py-2">
+                      <div className="rounded-xl bg-[#faf8ff] dark:bg-[#1e1a36] px-3 py-2">
                         <div className="text-slate-400 font-medium">Account Review</div>
                         <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 uppercase">
                           {formatMetaField(d.accountReviewStatus)}
                         </div>
                       </div>
-                      <div className="rounded-xl bg-[#f6f7fb] dark:bg-slate-900 px-3 py-2">
+                      <div className="rounded-xl bg-[#faf8ff] dark:bg-[#1e1a36] px-3 py-2">
                         <div className="text-slate-400 font-medium">Quality Rating</div>
                         <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 uppercase">
                           {formatMetaField(d.qualityRating)}

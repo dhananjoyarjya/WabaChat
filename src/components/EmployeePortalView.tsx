@@ -274,10 +274,10 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
     <div className="space-y-5">
       {activeTab === 'Messages' && (
         <div className="space-y-4">
-          {/* Apple Inbox Header & Segmented Obsidian Tabs */}
+          {/* Header & Royal-Violet Segmented Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#111318] dark:text-white">
+              <h1 className="text-2xl font-extrabold tracking-tight text-[#18132a] dark:text-white">
                 Agent Inbox
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -287,7 +287,7 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
               </p>
             </div>
 
-            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#f2f3f8] dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 overflow-x-auto">
+            <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#f3eefe] dark:bg-[#1d1836] border border-violet-200/70 dark:border-violet-800/40 overflow-x-auto">
               {(
                 [
                   { id: 'ongoing', label: 'Ongoing', count: activeSession ? 1 : 0 },
@@ -301,22 +301,14 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
                     key={seg.id}
                     type="button"
                     onClick={() => setInboxFilter(seg.id)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#111318] text-white dark:bg-white dark:text-[#111318] shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-[#111318]'
+                        ? 'bg-[#7c3aed] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-[#6d28d9]'
                     }`}
                   >
                     <span>{seg.label}</span>
-                    <span
-                      className={`px-1.5 rounded-full text-[10px] font-mono-num ${
-                        active
-                          ? 'bg-white/20 text-white dark:bg-slate-900/15 dark:text-[#111318]'
-                          : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                      }`}
-                    >
-                      {seg.count}
-                    </span>
+                    <span className="text-[11px] font-mono-num opacity-80">({seg.count})</span>
                   </button>
                 );
               })}
@@ -324,55 +316,50 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Left Gradient Card Feed */}
+            {/* Left Clean White Queue Cards */}
             <div className="lg:col-span-5 space-y-3.5 max-h-[540px] overflow-y-auto pr-0.5">
               {inboxFilter === 'ongoing' && (
                 <>
                   {!activeSession ? (
-                    <div className="wbc-card p-6 text-sm text-slate-500 dark:text-slate-400 text-center space-y-2">
-                      <Headphones className="w-7 h-7 mx-auto opacity-45" />
+                    <div className="wbc-card p-7 text-sm text-slate-500 dark:text-slate-400 text-center space-y-2">
+                      <Headphones className="w-7 h-7 mx-auto text-[#7c3aed] opacity-60" />
                       <p>No active chat right now. Switch to Waiting or wait for an incoming request.</p>
                     </div>
                   ) : (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between px-1 text-[11px] font-medium text-slate-500">
-                        <span># Live Support · Active</span>
-                        <span className="font-mono-num">
-                          {new Date(activeSession.created_at).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      </div>
-                      <div className="wbc-grad-ocean rounded-[22px] p-5 text-white shadow-md space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-white/25 backdrop-blur-sm flex items-center justify-center text-xs font-bold">
-                              CS
+                    <div className="wbc-card p-5 space-y-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 text-[#6d28d9] dark:text-violet-300 flex items-center justify-center text-xs font-bold shrink-0">
+                            CS
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-[#18132a] dark:text-white truncate">
+                              Session #{activeSession.id.slice(0, 8)}
                             </div>
-                            <div>
-                              <div className="text-sm font-bold">
-                                Session #{activeSession.id.slice(0, 8)}
-                              </div>
-                              <div className="text-[11px] text-white/80 font-mono-num">
-                                Assigned to {activeSession.employee_name || profile.email}
-                              </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-num truncate">
+                              {activeSession.employee_name || profile.email} ·{' '}
+                              {new Date(activeSession.created_at).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
                             </div>
                           </div>
-                          <span className="px-2.5 py-0.5 rounded-full bg-white text-[#111318] text-[11px] font-bold">
-                            Live
-                          </span>
                         </div>
-                        <div className="rounded-2xl bg-white/20 backdrop-blur-sm px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold">
-                          <span>{messages.length} messages in thread</span>
-                          <button
-                            type="button"
-                            onClick={closeActiveSession}
-                            className="px-3 py-1 rounded-full bg-[#111318] text-white text-[11px] font-bold hover:opacity-90 cursor-pointer"
-                          >
-                            Close chat
-                          </button>
-                        </div>
+                        <span className="text-xs font-bold text-[#059669] dark:text-emerald-400 whitespace-nowrap shrink-0">
+                          Live
+                        </span>
+                      </div>
+                      <div className="rounded-2xl bg-[#faf8ff] dark:bg-[#1e1a36] border border-violet-100 dark:border-violet-800/40 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-slate-600 dark:text-slate-300 font-mono-num">
+                          {messages.length} messages in thread
+                        </span>
+                        <button
+                          type="button"
+                          onClick={closeActiveSession}
+                          className="px-3.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/50 text-rose-600 dark:text-rose-300 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Close chat
+                        </button>
                       </div>
                     </div>
                   )}
@@ -382,41 +369,41 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
               {inboxFilter === 'waiting' && (
                 <>
                   {waitingQueue.length === 0 ? (
-                    <div className="wbc-card p-6 text-sm text-slate-500 text-center">
+                    <div className="wbc-card p-6 text-sm text-slate-500 dark:text-slate-400 text-center">
                       Support queue is clear.
                     </div>
                   ) : (
                     waitingQueue.map((ses) => (
-                      <div key={ses.id} className="space-y-1.5">
-                        <div className="flex items-center justify-between px-1 text-[11px] font-medium text-slate-500">
-                          <span># Queue · Waiting Customer</span>
-                          <span className="font-mono-num">
-                            {new Date(ses.created_at).toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        </div>
-                        <div className="wbc-grad-coral rounded-[22px] p-5 text-white shadow-md space-y-3">
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <div className="text-sm font-bold">Ticket #{ses.id.slice(0, 8)}</div>
-                              <div className="text-xs text-white/85 mt-0.5">
-                                Customer waiting in live support queue
+                      <div key={ses.id} className="wbc-card p-5 space-y-3.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-full bg-[#fff1eb] dark:bg-orange-950/40 text-[#e6612d] dark:text-orange-300 flex items-center justify-center text-xs font-bold shrink-0">
+                              <Headphones className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-[#18132a] dark:text-white">
+                                Ticket #{ses.id.slice(0, 8)}
+                              </div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono-num">
+                                Waiting ·{' '}
+                                {new Date(ses.created_at).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
                               </div>
                             </div>
-                            <span className="px-2.5 py-0.5 rounded-full bg-white text-[#111318] text-[11px] font-bold">
-                              New
-                            </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => acceptSession(ses)}
-                            className="w-full py-2.5 rounded-2xl bg-white text-[#111318] text-xs font-bold hover:bg-white/90 cursor-pointer"
-                          >
-                            Accept conversation
-                          </button>
+                          <span className="text-xs font-bold text-[#7c3aed] dark:text-violet-300 whitespace-nowrap shrink-0">
+                            New
+                          </span>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => acceptSession(ses)}
+                          className="w-full min-h-[42px] py-2.5 rounded-2xl wbc-btn-primary text-xs font-semibold cursor-pointer"
+                        >
+                          Accept conversation
+                        </button>
                       </div>
                     ))
                   )}
@@ -426,19 +413,21 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
               {inboxFilter === 'closed' && (
                 <>
                   {closedSessions.length === 0 ? (
-                    <div className="wbc-card p-6 text-sm text-slate-500 text-center">
+                    <div className="wbc-card p-6 text-sm text-slate-500 dark:text-slate-400 text-center">
                       No recently completed sessions.
                     </div>
                   ) : (
                     closedSessions.map((ses) => (
-                      <div key={ses.id} className="wbc-grad-violet rounded-[22px] p-4 text-white shadow-sm">
-                        <div className="flex items-center justify-between">
-                          <div className="text-sm font-bold">Session #{ses.id.slice(0, 8)}</div>
-                          <span className="px-2.5 py-0.5 rounded-full bg-white text-[#111318] text-[11px] font-bold">
-                            Done
+                      <div key={ses.id} className="wbc-card p-4 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-sm font-bold text-[#18132a] dark:text-white">
+                            Session #{ses.id.slice(0, 8)}
+                          </div>
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+                            Completed
                           </span>
                         </div>
-                        <div className="text-xs text-white/80 font-mono-num mt-1">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-num">
                           Closed {new Date(ses.updated_at || ses.created_at).toLocaleString()}
                         </div>
                       </div>
@@ -450,9 +439,9 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
 
             {/* Right Live Conversation Thread */}
             <div className="lg:col-span-7 wbc-card flex flex-col h-[540px] overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="px-5 py-4 border-b border-violet-100/70 dark:border-violet-900/40 flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <h2 className="text-base font-bold text-[#18132a] dark:text-white">
                     Agent Support Console
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -464,7 +453,7 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
                 {activeSession && (
                   <button
                     onClick={closeActiveSession}
-                    className="px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-xl border border-violet-200/80 dark:border-violet-800/50 text-xs font-semibold text-[#6d28d9] dark:text-violet-300 hover:bg-[#f3eefe] dark:hover:bg-violet-950/40 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Close chat
                   </button>
@@ -473,11 +462,11 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
 
               <div
                 ref={listRef}
-                className="flex-1 overflow-y-auto p-5 space-y-3 bg-[#f7f8fc] dark:bg-slate-950/40"
+                className="flex-1 overflow-y-auto p-5 space-y-3 bg-[#faf8ff] dark:bg-[#100d1f]"
               >
                 {!activeSession ? (
                   <div className="text-center py-20 text-sm text-slate-400 space-y-2">
-                    <MessageSquare className="w-7 h-7 mx-auto opacity-50" />
+                    <MessageSquare className="w-7 h-7 mx-auto opacity-50 text-[#7c3aed]" />
                     <p>Waiting for customer requests...</p>
                   </div>
                 ) : (
@@ -486,16 +475,16 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
                     return (
                       <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                         <div
-                          className={`max-w-[78%] rounded-[20px] px-4 py-2.5 text-sm shadow-xs ${
+                          className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-xs ${
                             isMe
-                              ? 'bg-[#111318] text-white dark:bg-[#6e73e8]'
-                              : 'bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-100'
+                              ? 'bg-[#7c3aed] text-white'
+                              : 'bg-white dark:bg-[#1b1733] border border-violet-100 dark:border-violet-800/40 text-[#18132a] dark:text-slate-100'
                           }`}
                         >
                           <p className="whitespace-pre-wrap break-words">{m.body}</p>
                           <div
                             className={`mt-1 text-[10px] font-mono-num ${
-                              isMe ? 'text-white/65' : 'text-slate-400'
+                              isMe ? 'text-white/75' : 'text-slate-400'
                             }`}
                           >
                             {new Date(m.created_at).toLocaleTimeString([], {
@@ -512,27 +501,27 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
 
               <form
                 onSubmit={handleSend}
-                className="p-3.5 sm:p-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 bg-white dark:bg-[#141722]"
+                className="p-3.5 sm:p-4 border-t border-violet-100/70 dark:border-violet-900/40 flex flex-wrap items-center gap-2 bg-white dark:bg-[#161329]"
               >
                 <input
                   type="text"
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
                   placeholder="Reply to customer..."
-                  className="flex-1 min-w-[180px] px-4 py-2.5 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]"
+                  className="flex-1 min-w-[180px] px-4 py-2.5 text-sm rounded-2xl border border-violet-100 dark:border-violet-900/50 bg-[#faf8ff] dark:bg-[#1e1a36] text-[#18132a] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#7c3aed]"
                 />
                 <button
                   type="button"
                   onClick={() => setReply('Thanks for reaching out. Let me check that for you.')}
-                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border border-violet-200/80 dark:border-violet-800/50 text-xs font-semibold text-[#6d28d9] dark:text-violet-300 hover:bg-[#f3eefe] dark:hover:bg-violet-950/40 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Zap className="w-3.5 h-3.5 text-[#6e73e8]" />
+                  <Zap className="w-3.5 h-3.5 text-[#7c3aed]" />
                   <span>Quick reply</span>
                 </button>
                 <button
                   type="submit"
                   disabled={!activeSession || sending || !reply.trim()}
-                  className="min-h-[42px] inline-flex items-center gap-1.5 px-5 py-2 rounded-2xl bg-[#111318] dark:bg-[#6e73e8] text-white text-sm font-semibold disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-5 py-2 rounded-2xl wbc-btn-primary text-sm font-semibold disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                   <span>Send</span>
@@ -545,7 +534,7 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
 
       {activeTab === 'Customer lookup' && (
         <div className="max-w-3xl mx-auto space-y-5">
-          {/* Atmospheric Search Header */}
+          {/* Lavender Hero Search Header */}
           <div className="wbc-hero-wash rounded-[28px] p-6 sm:p-7 text-white shadow-md space-y-4">
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
@@ -571,7 +560,7 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
               <button
                 type="submit"
                 disabled={lookupLoading}
-                className="min-h-[46px] inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#111318] hover:bg-[#1e222e] text-white text-sm font-semibold cursor-pointer shadow-sm"
+                className="min-h-[46px] inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white hover:bg-violet-50 text-[#6d28d9] text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               >
                 {lookupLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
                 <span>Search</span>
@@ -586,17 +575,17 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
           )}
 
           {lookupResult && (
-            <div className="wbc-card overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="wbc-card overflow-hidden divide-y divide-violet-100/70 dark:divide-violet-900/40">
               <div className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-full wbc-tile-lavender text-[#7c3aed] flex items-center justify-center text-sm font-bold">
+                  <div className="w-11 h-11 rounded-full bg-[#f3eefe] dark:bg-violet-950/60 text-[#6d28d9] dark:text-violet-300 flex items-center justify-center text-sm font-bold shrink-0">
                     <UserCheck className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    <h3 className="text-base font-bold text-[#18132a] dark:text-white">
                       {lookupResult.profile.email}
                     </h3>
-                    <div className="text-xs text-slate-500">Customer account</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">Customer account</div>
                   </div>
                 </div>
                 <PlanBadge planId={lookupResult.planId} />
@@ -604,30 +593,30 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
 
               <div className="px-5 sm:px-6 py-4 flex items-center justify-between text-sm">
                 <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-                  <Calendar className="w-4 h-4 text-slate-400" />
+                  <Calendar className="w-4 h-4 text-[#7c3aed]" />
                   <span>Valid until</span>
                 </div>
-                <span className="font-mono-num font-bold text-slate-900 dark:text-white">
+                <span className="font-mono-num font-bold text-[#18132a] dark:text-white">
                   {lookupResult.expiresAt
                     ? new Date(lookupResult.expiresAt).toLocaleDateString()
                     : '—'}
                 </span>
               </div>
 
-              <div className="px-5 sm:px-6 py-4 space-y-2">
+              <div className="px-5 sm:px-6 py-4 space-y-2.5">
                 <div className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-                    <HardDrive className="w-4 h-4 text-slate-400" />
+                    <HardDrive className="w-4 h-4 text-[#7c3aed]" />
                     <span>Vault storage</span>
                   </div>
-                  <span className="font-mono-num font-bold text-slate-900 dark:text-white">
+                  <span className="font-mono-num font-bold text-[#18132a] dark:text-white">
                     {lookupResult.usedGb} / {lookupResult.totalGb} GB (Remaining{' '}
                     {Math.max(0, lookupResult.totalGb - lookupResult.usedGb).toFixed(2)} GB)
                   </span>
                 </div>
-                <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="h-2.5 rounded-full bg-[#f3eefe] dark:bg-[#1e1a36] overflow-hidden">
                   <div
-                    className="h-full rounded-full wbc-grad-ocean"
+                    className="h-full rounded-full bg-gradient-to-r from-[#6d28d9] via-[#7c3aed] to-[#10b981]"
                     style={{
                       width: `${
                         lookupResult.totalGb > 0
@@ -641,10 +630,10 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
 
               <div className="px-5 sm:px-6 py-4 flex items-center justify-between text-sm">
                 <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
-                  <Clock className="w-4 h-4 text-slate-400" />
+                  <Clock className="w-4 h-4 text-[#7c3aed]" />
                   <span>Last seen</span>
                 </div>
-                <span className="font-mono-num text-xs text-slate-500">
+                <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
                   {new Date(lookupResult.profile.last_seen).toLocaleString()}
                 </span>
               </div>
@@ -655,32 +644,30 @@ export function EmployeePortalView({ profile, activeTab, onToast }: EmployeePort
 
       {/* Incoming Customer Request Modal */}
       {waitingQueue[0] && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0d0b18]/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="max-w-sm w-full wbc-card p-6 shadow-2xl space-y-4">
-            <div className="wbc-grad-coral rounded-2xl p-4 text-white flex items-center justify-between">
+            <div className="wbc-hero-wash rounded-2xl p-4 text-white flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold">New chat request</h3>
-                <p className="text-xs text-white/85 mt-0.5">
+                <p className="text-xs text-white/85 mt-0.5 font-mono-num">
                   Ticket #{waitingQueue[0].id.slice(0, 8)}
                 </p>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-white text-[#111318] text-[11px] font-bold">
-                New
-              </span>
+              <span className="text-xs font-bold text-white/95">Waiting</span>
             </div>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               A customer is waiting in the live support queue.
             </p>
             <div className="flex gap-2.5">
               <button
                 onClick={() => acceptSession(waitingQueue[0])}
-                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#111318] dark:bg-[#6e73e8] hover:opacity-90 text-white text-sm font-semibold cursor-pointer"
+                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-2xl wbc-btn-primary text-sm font-semibold cursor-pointer"
               >
                 Accept
               </button>
               <button
                 onClick={() => setWaitingQueue((prev) => prev.slice(1))}
-                className="min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-2xl border border-violet-200/80 dark:border-violet-800/50 text-sm font-semibold text-[#6d28d9] dark:text-violet-300 hover:bg-[#f3eefe] dark:hover:bg-violet-950/40 cursor-pointer"
               >
                 Dismiss
               </button>
