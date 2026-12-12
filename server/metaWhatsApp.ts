@@ -35,27 +35,27 @@ export interface EmbeddedSignupResult {
 
 const NUMERIC_ID_RE = /^\d{5,30}$/;
 
+function cleanEnv(val: string | undefined): string {
+  return (val || '').trim().replace(/^["']|["']$/g, '').trim();
+}
+
 export function getMetaEnvConfig(): MetaEnvConfig {
-  const rawVersion = (process.env.GRAPH_API_VERSION || 'v21.0').trim();
+  const rawVersion = cleanEnv(process.env.GRAPH_API_VERSION) || 'v21.0';
   const graphApiVersion = /^v\d+\.\d+$/.test(rawVersion) ? rawVersion : 'v21.0';
 
   return {
-    appId: (
-      process.env.META_APP_ID ||
-      process.env.VITE_META_APP_ID ||
-      process.env.FACEBOOK_APP_ID ||
-      ''
-    ).trim(),
-    appSecret: (process.env.META_APP_SECRET || '').trim(),
+    appId:
+      cleanEnv(process.env.META_APP_ID) ||
+      cleanEnv(process.env.VITE_META_APP_ID) ||
+      cleanEnv(process.env.FACEBOOK_APP_ID),
+    appSecret: cleanEnv(process.env.META_APP_SECRET),
     // Support META_CONFIG_ID (preferred) and common Facebook Login for Business aliases
-    configId: (
-      process.env.META_CONFIG_ID ||
-      process.env.META_EMBEDDED_SIGNUP_CONFIG_ID ||
-      process.env.VITE_META_CONFIG_ID ||
-      process.env.META_LOGIN_CONFIG_ID ||
-      process.env.FACEBOOK_CONFIG_ID ||
-      ''
-    ).trim(),
+    configId:
+      cleanEnv(process.env.META_CONFIG_ID) ||
+      cleanEnv(process.env.META_EMBEDDED_SIGNUP_CONFIG_ID) ||
+      cleanEnv(process.env.VITE_META_CONFIG_ID) ||
+      cleanEnv(process.env.META_LOGIN_CONFIG_ID) ||
+      cleanEnv(process.env.FACEBOOK_CONFIG_ID),
     graphApiVersion,
   };
 }

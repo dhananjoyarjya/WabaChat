@@ -9,7 +9,7 @@ import {
   Smartphone,
   Sparkles,
 } from 'lucide-react';
-import { apiGet, apiPost } from '../lib/api';
+import { apiPost } from '../lib/api';
 import { launchMetaEmbeddedSignup, loadMetaSdk } from '../lib/metaEmbeddedSignup';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../types';
@@ -72,7 +72,9 @@ export function WhatsAppOnboardingView({
     const envFallbackAppId = (import.meta.env.VITE_META_APP_ID as string | undefined) || '';
     const envFallbackConfigId = (import.meta.env.VITE_META_CONFIG_ID as string | undefined) || '';
     try {
-      const cfg = await apiGet<MetaPublicConfig>('/api/whatsapp/meta-config');
+      const res = await fetch('/api/whatsapp/meta-config', { cache: 'no-store' });
+      const cfg = (await res.json()) as MetaPublicConfig;
+      if (!res.ok) throw new Error('Config fetch failed');
       const merged: MetaPublicConfig = {
         appId: cfg.appId || envFallbackAppId,
         configId: cfg.configId || envFallbackConfigId,
