@@ -40,12 +40,20 @@ export function getMetaEnvConfig(): MetaEnvConfig {
   const graphApiVersion = /^v\d+\.\d+$/.test(rawVersion) ? rawVersion : 'v21.0';
 
   return {
-    appId: (process.env.META_APP_ID || '').trim(),
+    appId: (
+      process.env.META_APP_ID ||
+      process.env.VITE_META_APP_ID ||
+      process.env.FACEBOOK_APP_ID ||
+      ''
+    ).trim(),
     appSecret: (process.env.META_APP_SECRET || '').trim(),
-    // Support both META_CONFIG_ID (preferred) and legacy META_EMBEDDED_SIGNUP_CONFIG_ID
+    // Support META_CONFIG_ID (preferred) and common Facebook Login for Business aliases
     configId: (
       process.env.META_CONFIG_ID ||
       process.env.META_EMBEDDED_SIGNUP_CONFIG_ID ||
+      process.env.VITE_META_CONFIG_ID ||
+      process.env.META_LOGIN_CONFIG_ID ||
+      process.env.FACEBOOK_CONFIG_ID ||
       ''
     ).trim(),
     graphApiVersion,

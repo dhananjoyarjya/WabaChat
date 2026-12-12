@@ -222,7 +222,8 @@ async function startServer() {
         supabaseAdmin: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
         razorpay: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
         razorpayWebhook: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
-        metaApp: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
+        metaApp: Boolean(getMetaEnvConfig().appId && getMetaEnvConfig().appSecret),
+        metaEmbeddedConfig: Boolean(getMetaEnvConfig().configId),
         metaWebhookVerify: Boolean(process.env.META_WEBHOOK_VERIFY_TOKEN),
         fcmServer: Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON),
       },
@@ -709,7 +710,7 @@ async function startServer() {
   });
 
   // Public Meta Embedded Signup configuration (never exposes META_APP_SECRET)
-  app.get('/api/whatsapp/meta-config', requireUser, (_req, res) => {
+  app.get('/api/whatsapp/meta-config', (_req, res) => {
     const cfg = getMetaEnvConfig();
     res.json({
       appId: cfg.appId,

@@ -105,107 +105,136 @@ export function loadMetaSdk(appId: string, version = 'v21.0'): Promise<boolean> 
   });
 }
 
-export async function launchMetaEmbeddedSignup(
+export function launchMetaEmbeddedSignup(
   config: EmbeddedSignupConfig,
   onSetupStarted?: () => void
 ): Promise<EmbeddedSignupPopupResult> {
-  const sdkLoaded = await loadMetaSdk(config.appId, config.graphApiVersion || 'v21.0');
-  if (!sdkLoaded || !window.FB) {
-    throw new Error(
-      'Could not load the Meta signup SDK. Please check your internet connection or disable popup/ad blockers and try again.'
-    );
-  }
+  const version = config.graphApiVersion || 'v21.0';
 
-  return new Promise<EmbeddedSignupPopupResult>((resolve, reject) => {
-    let wabaId = '';
-    let phoneNumberId = '';
-    let businessId = '';
-    let cancelStep = '';
-    let popupError = '';
-
-    const messageHandler = (event: MessageEvent) => {
-      if (
-        event.origin !== 'https://www.facebook.com' &&
-        event.origin !== 'https://web.facebook.com'
-      ) {
+  const invokeLogin = () =>
+    new Promise<EmbeddedSignupPopupResult>((resolve, reject) => {
+      if (!window.FB) {
+        reject(
+          new Error(
+            'Could not load the Meta signup popup. Please disable popup/ad blockers and try again.'
+          )
+        );
         return;
       }
 
-      try {
-        const payload =
-          typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-
-        if (payload?.type !== 'WA_EMBEDDED_SIGNUP') return;
-
-        if (
-          payload.event === 'FINISH' ||
-          payload.event === 'FINISH_ONLY_WABA'
-        ) {
-          wabaId = payload.data?.waba_id || wabaId;
-          phoneNumberId = payload.data?.phone_number_id || phoneNumberId;
-          businessId = payload.data?.business_id || businessId;
-        } else if (payload.event === 'CANCEL') {
-          cancelStep = payload.data?.current_step || 'onboarding';
-        } else if (payload.event === 'ERROR') {
-          popupError =
-            payload.data?.error_message ||
-            'An error occurred inside Meta WhatsApp setup.';
-        }
-      } catch {
-        // Ignore unrelated postMessage frames
+      if (loadedAppId !== config.appId || loadedVersion !== version) {
+        window.FB.init({
+          appId: config.appId,
+          autoLogAppEvents: true,
+          xfbml: true,
+          version,
+        });
+        loadedAppId = config.appId;
+        loadedVersion = version;
       }
-    };
 
-    window.addEventListener('message', messageHandler);
+      let wabaId = '';
+      let phoneNumberId = '';
+      let businessId = '';
+      let cancelStep = '';
+      let popupError = '';
 
-    window.FB!.login(
-      (response) => {
-        const code = response.authResponse?.code;
+      const messageHandler = (event: MessageEvent) => {
+        if (
+          event.origin !== 'https://www.facebook.com' &&
+          event.origin !== 'https://web.facebook.com'
+        ) {
+          return;
+        }
 
-        // Give WA_EMBEDDED_SIGNUP postMessage a tiny tick if FB.login resolves slightly ahead of it
-        setTimeout(() => {
-          window.removeEventListener('message', messageHandler);
+        try {
+          const payload =
+            typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
 
-          if (!code) {
-            if (popupError) {
-              reject(new Error(popupError));
-              return;
-            }
-            if (cancelStep) {
+          if (payload?.type !== 'WA_EMBEDDED_SIGNUP') return;
+
+          if (
+            payload.event === 'FINISH' ||
+            payload.event === 'FINISH_ONLY_WABA'
+          ) {
+            wabaId = payload.data?.waba_id || wabaId;
+            phoneNumberId = payload.data?.phone_number_id || phoneNumberId;
+            businessId = payload.data?.business_id || businessId;
+          } else if (payload.event === 'CANCEL') {
+            cancelStep = payload.data?.current_step || 'onboarding';
+          } else if (payload.event === 'ERROR') {
+            popupError =
+              payload.data?.error_message ||
+              'An error occurred inside Meta WhatsApp setup.';
+          }
+        } catch {
+          // Ignore unrelated postMessage frames
+        }
+      };
+
+      window.addEventListener('message', messageHandler);
+
+      window.FB.login(
+        (response) => {
+          const code = response.authResponse?.code;
+
+          setTimeout(() => {
+            window.removeEventListener('message', messageHandler);
+
+            if (!code) {
+              if (popupError) {
+                reject(new Error(popupError));
+                return;
+              }
+              if (cancelStep) {
+                reject(
+                  new Error(
+                    `Meta WhatsApp setup was cancelled at step "${cancelStep.replace(/_/g, ' ')}". Please try again.`
+                  )
+                );
+                return;
+              }
               reject(
                 new Error(
-                  `Meta WhatsApp setup was cancelled at step "${cancelStep.replace(/_/g, ' ')}". Please try again.`
+                  'Meta signup popup was closed before completing authorization. Click "Connect WhatsApp" to try again.'
                 )
               );
               return;
             }
-            reject(
-              new Error(
-                'Meta signup popup was closed before completing authorization. Click "Connect WhatsApp" to try again.'
-              )
-            );
-            return;
-          }
 
-          onSetupStarted?.();
-          resolve({
-            code,
-            wabaId: wabaId || undefined,
-            phoneNumberId: phoneNumberId || undefined,
-            businessId: businessId || undefined,
-          });
-        }, wabaId ? 0 : 250);
-      },
-      {
-        config_id: config.configId,
-        response_type: 'code',
-        override_default_response_type: true,
-        extras: {
-          setup: {},
-          featureType: '',
-          sessionInfoVersion: '3',
+            onSetupStarted?.();
+            resolve({
+              code,
+              wabaId: wabaId || undefined,
+              phoneNumberId: phoneNumberId || undefined,
+              businessId: businessId || undefined,
+            });
+          }, wabaId ? 0 : 250);
         },
-      }
-    );
+        {
+          config_id: config.configId,
+          response_type: 'code',
+          override_default_response_type: true,
+          extras: {
+            setup: {},
+            featureType: '',
+            sessionInfoVersion: '3',
+          },
+        }
+      );
+    });
+
+  // If SDK is already loaded, call FB.login synchronously inside the user tap gesture (critical for Android Chrome / iOS Safari)
+  if (window.FB) {
+    return invokeLogin();
+  }
+
+  return loadMetaSdk(config.appId, version).then((sdkLoaded) => {
+    if (!sdkLoaded || !window.FB) {
+      throw new Error(
+        'Could not load the Meta signup SDK. Please check your internet connection or disable popup/ad blockers and try again.'
+      );
+    }
+    return invokeLogin();
   });
 }

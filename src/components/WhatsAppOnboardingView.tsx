@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
-import { launchMetaEmbeddedSignup } from '../lib/metaEmbeddedSignup';
+import { launchMetaEmbeddedSignup, loadMetaSdk } from '../lib/metaEmbeddedSignup';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../types';
 
@@ -67,18 +67,35 @@ export function WhatsAppOnboardingView({
     setLoadingAccounts(false);
   }, [profile.id]);
 
-  const loadConfig = useCallback(async () => {
+  const loadConfig = useCallback(async (): Promise<MetaPublicConfig> => {
     setLoadingConfig(true);
+    const envFallbackAppId = (import.meta.env.VITE_META_APP_ID as string | undefined) || '';
+    const envFallbackConfigId = (import.meta.env.VITE_META_CONFIG_ID as string | undefined) || '';
     try {
       const cfg = await apiGet<MetaPublicConfig>('/api/whatsapp/meta-config');
-      setMetaConfig(cfg);
+      const merged: MetaPublicConfig = {
+        appId: cfg.appId || envFallbackAppId,
+        configId: cfg.configId || envFallbackConfigId,
+        graphApiVersion: cfg.graphApiVersion || 'v21.0',
+        configured: Boolean((cfg.appId || envFallbackAppId) && (cfg.configId || envFallbackConfigId)),
+      };
+      setMetaConfig(merged);
+      if (merged.appId) {
+        loadMetaSdk(merged.appId, merged.graphApiVersion).catch(() => {});
+      }
+      return merged;
     } catch {
-      setMetaConfig({
-        appId: '',
-        configId: '',
+      const fallback: MetaPublicConfig = {
+        appId: envFallbackAppId,
+        configId: envFallbackConfigId,
         graphApiVersion: 'v21.0',
-        configured: false,
-      });
+        configured: Boolean(envFallbackAppId && envFallbackConfigId),
+      };
+      setMetaConfig(fallback);
+      if (fallback.appId) {
+        loadMetaSdk(fallback.appId, fallback.graphApiVersion).catch(() => {});
+      }
+      return fallback;
     } finally {
       setLoadingConfig(false);
     }
@@ -98,10 +115,21 @@ export function WhatsAppOnboardingView({
   async function handleConnectWhatsApp() {
     setErrorMessage('');
 
-    if (!metaConfig?.appId || !metaConfig?.configId) {
+    let activeCfg = metaConfig;
+    if (!activeCfg?.appId || !activeCfg?.configId) {
+      activeCfg = await loadConfig();
+    }
+
+    if (!activeCfg.appId || !activeCfg.configId) {
       setPhase('error');
+      const missingParts = [
+        !activeCfg.appId ? 'META_APP_ID' : null,
+        !activeCfg.configId ? 'META_CONFIG_ID' : null,
+      ].filter(Boolean);
       setErrorMessage(
-        'WhatsApp Embedded Signup is not ready yet. Please ensure META_APP_ID and META_CONFIG_ID are configured on the server, then tap Retry.'
+        profile.role === 'admin'
+          ? `Meta Embedded Signup requires ${missingParts.join(' and ')} to be set in your server environment variables.`
+          : 'WhatsApp Embedded Signup is temporarily unavailable while our team finishes setup. Please try again shortly or reach out via Help.'
       );
       return;
     }
@@ -111,9 +139,9 @@ export function WhatsAppOnboardingView({
     try {
       const popupResult = await launchMetaEmbeddedSignup(
         {
-          appId: metaConfig.appId,
-          configId: metaConfig.configId,
-          graphApiVersion: metaConfig.graphApiVersion || 'v21.0',
+          appId: activeCfg.appId,
+          configId: activeCfg.configId,
+          graphApiVersion: activeCfg.graphApiVersion || 'v21.0',
         },
         () => setPhase('setting_up')
       );
