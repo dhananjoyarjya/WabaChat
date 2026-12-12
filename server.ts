@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { decryptSecret, encryptSecret, verifyHmacSha256Hex } from './server/crypto.ts';
+import { completeMetaEmbeddedSignup, getMetaEnvConfig } from './server/metaWhatsApp.ts';
 import {
   getSupabaseAdmin,
   getSupabaseForToken,
@@ -707,146 +708,87 @@ async function startServer() {
     res.json({ received: true });
   });
 
-  // Public Meta Embedded Signup App ID / Config ID (never exposes META_APP_SECRET)
+  // Public Meta Embedded Signup configuration (never exposes META_APP_SECRET)
   app.get('/api/whatsapp/meta-config', requireUser, (_req, res) => {
+    const cfg = getMetaEnvConfig();
     res.json({
-      appId: process.env.META_APP_ID || '',
-      configId: process.env.META_EMBEDDED_SIGNUP_CONFIG_ID || '',
+      appId: cfg.appId,
+      configId: cfg.configId,
+      graphApiVersion: cfg.graphApiVersion,
+      configured: Boolean(cfg.appId && cfg.configId),
     });
   });
 
-  // Interakt-style 1-click Meta Embedded Signup exchange + auto webhook subscription
+  // Step 4 Backend Token Exchange & Setup for Meta Embedded Signup
   app.post('/api/whatsapp/embedded-signup', requireUser, async (req: AuthedRequest, res) => {
-    const appId = process.env.META_APP_ID || '';
-    const appSecret = process.env.META_APP_SECRET || '';
-    if (!appId || !appSecret) {
-      res.status(503).json({
-        error: 'Meta Embedded Signup is not configured yet. Use New Number Registration or Direct Connect.',
-      });
-      return;
-    }
-
-    const { code, waba_id, phone_number_id } = req.body as {
+    const { code, waba_id, phone_number_id, business_id, pin } = req.body as {
       code?: string;
       waba_id?: string;
       phone_number_id?: string;
+      business_id?: string;
+      pin?: string;
     };
 
-    if (!code || typeof code !== 'string') {
-      res.status(400).json({ error: 'Authorization code from Meta is required.' });
+    if (!code || typeof code !== 'string' || !code.trim()) {
+      res.status(400).json({ error: 'Authorization code from Meta popup is required.' });
       return;
     }
 
-    const tokenUrl = new URL('https://graph.facebook.com/v21.0/oauth/access_token');
-    tokenUrl.searchParams.set('client_id', appId);
-    tokenUrl.searchParams.set('client_secret', appSecret);
-    tokenUrl.searchParams.set('code', code.trim());
-
-    const tokenRes = await fetch(tokenUrl.toString());
-    const tokenJson = (await tokenRes.json()) as {
-      access_token?: string;
-      error?: { message?: string };
-    };
-    if (!tokenRes.ok || !tokenJson.access_token) {
-      res.status(400).json({
-        error: tokenJson.error?.message || 'Could not exchange Meta signup code for an access token.',
+    try {
+      const setup = await completeMetaEmbeddedSignup({
+        code: code.trim(),
+        wabaId: waba_id,
+        phoneNumberId: phone_number_id,
+        businessId: business_id,
+        pin,
       });
-      return;
-    }
 
-    const accessToken = tokenJson.access_token;
-    let resolvedWabaId = typeof waba_id === 'string' && /^\d{5,30}$/.test(waba_id.trim()) ? waba_id.trim() : '';
-    let resolvedPhoneId =
-      typeof phone_number_id === 'string' && /^\d{5,30}$/.test(phone_number_id.trim())
-        ? phone_number_id.trim()
-        : '';
+      const userSb = getSupabaseForToken(req.jwt!);
+      const { data: existing } = await userSb
+        .from('whatsapp_accounts')
+        .select('id')
+        .eq('user_id', req.user!.id)
+        .eq('phone_number_id', setup.phoneNumberId)
+        .maybeSingle();
 
-    // Discover shared WABA & phone number from debug_token granular_scopes if not passed directly
-    if (!resolvedWabaId) {
-      const dbgUrl = new URL('https://graph.facebook.com/v21.0/debug_token');
-      dbgUrl.searchParams.set('input_token', accessToken);
-      dbgUrl.searchParams.set('access_token', `${appId}|${appSecret}`);
-      const dbgRes = await fetch(dbgUrl.toString());
-      const dbgJson = (await dbgRes.json()) as {
-        data?: {
-          granular_scopes?: Array<{ scope?: string; target_ids?: string[] }>;
-        };
-      };
-      const wabaScope = dbgJson.data?.granular_scopes?.find(
-        (s) => s.scope === 'whatsapp_business_management' && s.target_ids?.length
-      );
-      if (wabaScope?.target_ids?.[0] && /^\d{5,30}$/.test(wabaScope.target_ids[0])) {
-        resolvedWabaId = wabaScope.target_ids[0];
-      }
-    }
-
-    if (!resolvedWabaId) {
-      res.status(400).json({ error: 'No WhatsApp Business Account was shared during Meta signup.' });
-      return;
-    }
-
-    // Auto-subscribe WABA to this app webhook
-    await fetch(`https://graph.facebook.com/v21.0/${resolvedWabaId}/subscribed_apps`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}` },
-    }).catch(() => {});
-
-    let displayPhone = '';
-    let businessName = '';
-
-    if (!resolvedPhoneId) {
-      const phonesRes = await fetch(
-        `https://graph.facebook.com/v21.0/${resolvedWabaId}/phone_numbers?fields=id,display_phone_number,verified_name`,
-        { headers: { Authorization: `Bearer ${accessToken}` } }
-      );
-      const phonesJson = (await phonesRes.json()) as {
-        data?: Array<{ id: string; display_phone_number?: string; verified_name?: string }>;
-      };
-      const first = phonesJson.data?.[0];
-      if (first?.id && /^\d{5,30}$/.test(first.id)) {
-        resolvedPhoneId = first.id;
-        displayPhone = first.display_phone_number || '';
-        businessName = first.verified_name || '';
-      }
-    } else {
-      const phoneRes = await fetch(
-        `https://graph.facebook.com/v21.0/${resolvedPhoneId}?fields=display_phone_number,verified_name`,
-        { headers: { Authorization: `Bearer ${accessToken}` } }
-      );
-      const phoneJson = (await phoneRes.json()) as {
-        display_phone_number?: string;
-        verified_name?: string;
-      };
-      displayPhone = phoneJson.display_phone_number || '';
-      businessName = phoneJson.verified_name || '';
-    }
-
-    if (!resolvedPhoneId) {
-      res.status(400).json({ error: 'No WhatsApp phone number found on the selected Meta account.' });
-      return;
-    }
-
-    const userSb = getSupabaseForToken(req.jwt!);
-    const { data: saved, error: dbErr } = await userSb
-      .from('whatsapp_accounts')
-      .insert({
+      const payload = {
         user_id: req.user!.id,
-        waba_id: resolvedWabaId,
-        phone_number_id: resolvedPhoneId,
-        display_phone: displayPhone,
-        business_name: businessName,
-        access_token_enc: encryptSecret(accessToken),
+        waba_id: setup.wabaId,
+        phone_number_id: setup.phoneNumberId,
+        display_phone: setup.displayPhone || null,
+        business_name: setup.businessName || null,
+        access_token_enc: encryptSecret(setup.accessToken),
         verify_status: 'connected',
-      })
-      .select('id, waba_id, phone_number_id, display_phone, business_name, verify_status, created_at')
-      .single();
+      };
 
-    if (dbErr) {
-      res.status(400).json({ error: dbErr.message });
-      return;
+      const query = existing
+        ? userSb
+            .from('whatsapp_accounts')
+            .update(payload)
+            .eq('id', existing.id)
+            .select('id, waba_id, phone_number_id, display_phone, business_name, verify_status, created_at')
+            .single()
+        : userSb
+            .from('whatsapp_accounts')
+            .insert(payload)
+            .select('id, waba_id, phone_number_id, display_phone, business_name, verify_status, created_at')
+            .single();
+
+      const { data: saved, error: dbErr } = await query;
+      if (dbErr) {
+        res.status(400).json({ error: dbErr.message });
+        return;
+      }
+
+      res.json({
+        account: saved,
+        cloudRegistered: setup.cloudRegistered,
+      });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Meta Embedded Signup setup failed.',
+      });
     }
-
-    res.json({ account: saved });
   });
 
   // Step 1: Register a brand-new phone number under WABA & request Meta SMS/Voice OTP
@@ -1158,8 +1100,9 @@ async function startServer() {
           text: { preview_url: false, body },
         };
 
+    const { graphApiVersion } = getMetaEnvConfig();
     const metaRes = await fetch(
-      `https://graph.facebook.com/v21.0/${account.phone_number_id}/messages`,
+      `https://graph.facebook.com/${graphApiVersion}/${account.phone_number_id}/messages`,
       {
         method: 'POST',
         headers: {

@@ -280,7 +280,7 @@ export function CustomerInboxView({
               className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full wbc-tile-apricot text-[#c84321] text-xs font-bold cursor-pointer"
             >
               <Smartphone className="w-3.5 h-3.5" />
-              <span>Register WhatsApp Number</span>
+              <span>Connect WhatsApp</span>
             </button>
           )}
           <button
@@ -383,7 +383,7 @@ export function CustomerInboxView({
                       onClick={onOpenConnectNumber}
                       className="px-4 py-2 rounded-full bg-[#6e73e8] text-white text-xs font-semibold cursor-pointer"
                     >
-                      Register WhatsApp Number
+                      Connect WhatsApp
                     </button>
                   )}
                   <button

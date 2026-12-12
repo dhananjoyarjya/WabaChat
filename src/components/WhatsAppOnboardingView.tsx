@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
-  KeyRound,
   Loader2,
-  Phone,
+  MessageCircle,
+  RefreshCw,
   ShieldCheck,
   Smartphone,
   Sparkles,
 } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
+import { launchMetaEmbeddedSignup } from '../lib/metaEmbeddedSignup';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../types';
 
@@ -21,560 +23,316 @@ interface WhatsAppAccountRow {
   verify_status: string;
 }
 
+interface MetaPublicConfig {
+  appId: string;
+  configId: string;
+  graphApiVersion: string;
+  configured: boolean;
+}
+
 interface WhatsAppOnboardingViewProps {
   profile: Profile;
   onToast: (msg: string) => void;
   onConnected?: () => void;
+  onOpenInbox?: () => void;
 }
 
-declare global {
-  interface Window {
-    FB?: {
-      init: (cfg: Record<string, unknown>) => void;
-      login: (
-        cb: (resp: { authResponse?: { code?: string } }) => void,
-        opts: Record<string, unknown>
-      ) => void;
-    };
-    fbAsyncInit?: () => void;
-  }
-}
-
-function loadFacebookSdk(appId: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.FB) {
-      window.FB.init({ appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
-      resolve(true);
-      return;
-    }
-    window.fbAsyncInit = () => {
-      window.FB?.init({ appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
-      resolve(true);
-    };
-    const existing = document.getElementById('facebook-jssdk');
-    if (existing) return;
-    const js = document.createElement('script');
-    js.id = 'facebook-jssdk';
-    js.src = 'https://connect.facebook.net/en_US/sdk.js';
-    js.onerror = () => resolve(false);
-    document.body.appendChild(js);
-  });
-}
+type FlowPhase = 'idle' | 'opening_popup' | 'setting_up' | 'connected' | 'error';
 
 export function WhatsAppOnboardingView({
   profile,
   onToast,
   onConnected,
+  onOpenInbox,
 }: WhatsAppOnboardingViewProps) {
-  const [mode, setMode] = useState<'embedded' | 'register' | 'existing'>('embedded');
   const [accounts, setAccounts] = useState<WhatsAppAccountRow[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
-  const [metaConfig, setMetaConfig] = useState<{ appId: string; configId: string }>({
-    appId: '',
-    configId: '',
-  });
-  const [busy, setBusy] = useState(false);
+  const [metaConfig, setMetaConfig] = useState<MetaPublicConfig | null>(null);
+  const [loadingConfig, setLoadingConfig] = useState(true);
 
-  // Step-by-step New Phone Number Registration (OTP + PIN)
-  const [regStep, setRegStep] = useState<1 | 2 | 3>(1);
-  const [regWabaId, setRegWabaId] = useState('');
-  const [regToken, setRegToken] = useState('');
-  const [regName, setRegName] = useState('');
-  const [regCc, setRegCc] = useState('91');
-  const [regPhone, setRegPhone] = useState('');
-  const [regMethod, setRegMethod] = useState<'SMS' | 'VOICE'>('SMS');
-  const [regPhoneId, setRegPhoneId] = useState('');
-  const [regDisplayPhone, setRegDisplayPhone] = useState('');
-  const [regOtp, setRegOtp] = useState('');
-  const [regPin, setRegPin] = useState('');
+  const [phase, setPhase] = useState<FlowPhase>('idle');
+  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [justConnected, setJustConnected] = useState<WhatsAppAccountRow | null>(null);
 
-  // Link Existing Number
-  const [wabaId, setWabaId] = useState('');
-  const [phoneNumberId, setPhoneNumberId] = useState('');
-  const [waToken, setWaToken] = useState('');
-
-  const loadAccounts = useCallback(async () => {
+  const loadData = useCallback(async () => {
     setLoadingAccounts(true);
     const { data } = await supabase
       .from('whatsapp_accounts')
       .select('id,waba_id,phone_number_id,display_phone,business_name,verify_status')
       .eq('user_id', profile.id)
       .order('created_at', { ascending: false });
-    setAccounts((data || []) as WhatsAppAccountRow[]);
+
+    const list = (data || []) as WhatsAppAccountRow[];
+    setAccounts(list);
     setLoadingAccounts(false);
   }, [profile.id]);
 
+  const loadConfig = useCallback(async () => {
+    setLoadingConfig(true);
+    try {
+      const cfg = await apiGet<MetaPublicConfig>('/api/whatsapp/meta-config');
+      setMetaConfig(cfg);
+    } catch {
+      setMetaConfig({
+        appId: '',
+        configId: '',
+        graphApiVersion: 'v21.0',
+        configured: false,
+      });
+    } finally {
+      setLoadingConfig(false);
+    }
+  }, []);
+
   useEffect(() => {
-    loadAccounts();
-    apiGet<{ appId: string; configId: string }>('/api/whatsapp/meta-config')
-      .then(setMetaConfig)
-      .catch(() => {});
-  }, [loadAccounts]);
+    loadData();
+    loadConfig();
+  }, [loadData, loadConfig]);
 
-  async function handleEmbeddedSignup() {
-    if (!metaConfig.appId || !metaConfig.configId) {
-      setMode('register');
-      onToast('Switch to Register New Number (OTP) to activate your WhatsApp number right away.');
+  /**
+   * Step 1 -> Step 2 -> Step 3 -> Step 4 -> Step 5:
+   * Launch Meta Facebook Login for Business (Embedded Signup) popup,
+   * capture authorization `code` + WABA/Phone IDs, exchange on backend,
+   * register & subscribe webhooks, and show Connected status card.
+   */
+  async function handleConnectWhatsApp() {
+    setErrorMessage('');
+
+    if (!metaConfig?.appId || !metaConfig?.configId) {
+      setPhase('error');
+      setErrorMessage(
+        'WhatsApp Embedded Signup is not ready yet. Please ensure META_APP_ID and META_CONFIG_ID are configured on the server, then tap Retry.'
+      );
       return;
     }
 
-    setBusy(true);
-    const ok = await loadFacebookSdk(metaConfig.appId);
-    if (!ok || !window.FB) {
-      setBusy(false);
-      onToast('Could not load Meta Embedded Signup popup. Please allow popups or use Register New Number.');
-      return;
-    }
+    setPhase('opening_popup');
 
-    let capturedWaba = '';
-    let capturedPhoneId = '';
-
-    const messageHandler = (event: MessageEvent) => {
-      if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') {
-        return;
-      }
-      try {
-        const parsed = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-        if (parsed?.type === 'WA_EMBEDDED_SIGNUP' && parsed?.event === 'FINISH') {
-          capturedWaba = parsed.data?.waba_id || '';
-          capturedPhoneId = parsed.data?.phone_number_id || '';
-        }
-      } catch {
-        // Ignore non-JSON postMessages
-      }
-    };
-
-    window.addEventListener('message', messageHandler);
-
-    window.FB.login(
-      (response) => {
-        window.removeEventListener('message', messageHandler);
-        const code = response.authResponse?.code;
-        if (!code) {
-          setBusy(false);
-          onToast('Meta signup was cancelled before completion.');
-          return;
-        }
-        apiPost('/api/whatsapp/embedded-signup', {
-          code,
-          waba_id: capturedWaba || undefined,
-          phone_number_id: capturedPhoneId || undefined,
-        })
-          .then(async () => {
-            onToast('WhatsApp Business number registered and connected!');
-            await loadAccounts();
-            onConnected?.();
-          })
-          .catch((err) => {
-            onToast(err instanceof Error ? err.message : 'Meta signup connection failed.');
-          })
-          .finally(() => setBusy(false));
-      },
-      {
-        config_id: metaConfig.configId,
-        response_type: 'code',
-        override_default_response_type: true,
-        extras: {
-          setup: {},
-          featureType: '',
-          sessionInfoVersion: '3',
+    try {
+      const popupResult = await launchMetaEmbeddedSignup(
+        {
+          appId: metaConfig.appId,
+          configId: metaConfig.configId,
+          graphApiVersion: metaConfig.graphApiVersion || 'v21.0',
         },
-      }
-    );
-  }
+        () => setPhase('setting_up')
+      );
 
-  async function handleRegStart(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
+      setPhase('setting_up');
+
       const res = await apiPost<{
-        phone_number_id: string;
-        display_phone: string;
-      }>('/api/whatsapp/register-number/start', {
-        waba_id: regWabaId.trim(),
-        access_token: regToken.trim(),
-        cc: regCc.trim(),
-        phone_number: regPhone.trim(),
-        verified_name: regName.trim(),
-        code_method: regMethod,
+        account: WhatsAppAccountRow;
+        cloudRegistered: boolean;
+      }>('/api/whatsapp/embedded-signup', {
+        code: popupResult.code,
+        waba_id: popupResult.wabaId,
+        phone_number_id: popupResult.phoneNumberId,
+        business_id: popupResult.businessId,
       });
-      setRegPhoneId(res.phone_number_id);
-      setRegDisplayPhone(res.display_phone);
-      setRegStep(2);
-      onToast(`Verification OTP sent via ${regMethod} to ${res.display_phone}.`);
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Could not send WhatsApp OTP.');
-    } finally {
-      setBusy(false);
-    }
-  }
 
-  async function handleRegVerify(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await apiPost('/api/whatsapp/register-number/verify', {
-        phone_number_id: regPhoneId,
-        access_token: regToken.trim(),
-        code: regOtp.trim(),
-      });
-      setRegStep(3);
-      onToast('Phone number verified! Now set your 6-digit security PIN to go live.');
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Invalid OTP code.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRegActivate(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await apiPost('/api/whatsapp/register-number/activate', {
-        waba_id: regWabaId.trim(),
-        phone_number_id: regPhoneId,
-        access_token: regToken.trim(),
-        pin: regPin.trim(),
-        display_phone: regDisplayPhone,
-        business_name: regName.trim(),
-      });
-      onToast('Your new WhatsApp API number is live!');
-      setRegStep(1);
-      setRegPhone('');
-      setRegOtp('');
-      setRegPin('');
-      await loadAccounts();
+      setJustConnected(res.account);
+      setPhase('connected');
+      onToast('WhatsApp Business connected successfully!');
+      await loadData();
       onConnected?.();
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Activation failed.');
-    } finally {
-      setBusy(false);
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Could not complete WhatsApp Embedded Signup. Please try again.';
+      setErrorMessage(msg);
+      setPhase('error');
+      onToast(msg);
     }
   }
-
-  async function handleConnectExisting(e: FormEvent) {
-    e.preventDefault();
-    if (!wabaId.trim() || !phoneNumberId.trim() || !waToken.trim()) return;
-    setBusy(true);
-    try {
-      await apiPost('/api/whatsapp/connect', {
-        waba_id: wabaId.trim(),
-        phone_number_id: phoneNumberId.trim(),
-        access_token: waToken.trim(),
-      });
-      setWabaId('');
-      setPhoneNumberId('');
-      setWaToken('');
-      onToast('WhatsApp Business number connected!');
-      await loadAccounts();
-      onConnected?.();
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Connection failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const inputCls =
-    'w-full px-4 py-2.5 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-[#f6f7fb] dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#6e73e8]';
-  const primaryBtnCls =
-    'min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1f232e] dark:bg-[#6e73e8] dark:hover:bg-[#5c62d8] text-white text-sm font-semibold cursor-pointer transition-colors disabled:opacity-50';
 
   return (
     <div className="space-y-5">
-      {/* Mode Switcher */}
-      <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#efeff5] dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
-        {(
-          [
-            { id: 'embedded', label: '1-Click Meta Signup' },
-            { id: 'register', label: 'Register New Number (OTP)' },
-            { id: 'existing', label: 'Link Existing API' },
-          ] as const
-        ).map((tab) => {
-          const active = mode === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setMode(tab.id)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                active
-                  ? 'bg-[#111318] text-white dark:bg-white dark:text-[#111318] shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-[#111318]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Mode 1: Interakt-Style 1-Click Meta Embedded Signup */}
-      {mode === 'embedded' && (
-        <div className="wbc-hero-wash rounded-[28px] p-6 sm:p-8 text-white shadow-lg space-y-5">
+      {/* Step 1: Entry Card ("Connect WhatsApp") */}
+      {(phase === 'idle' || phase === 'opening_popup') && (
+        <div className="wbc-hero-wash rounded-[28px] p-6 sm:p-8 text-white shadow-lg space-y-6">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-2xl wbc-glass flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
-            <div className="space-y-1.5">
-              <h3 className="text-xl font-extrabold tracking-tight">
-                Connect &amp; Register WhatsApp in 1 Click
+            <div className="space-y-2">
+              <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                Connect WhatsApp
               </h3>
-              <p className="text-sm text-white/90 leading-relaxed">
-                Launch Meta&apos;s official WhatsApp Business onboarding flow right here—create or select your WhatsApp Business Account, verify a brand-new phone number via OTP, and automatically start receiving chats in your Inbox.
+              <p className="text-sm text-white/90 leading-relaxed max-w-2xl">
+                Connect a brand-new or existing WhatsApp Business number in one guided flow. Inside Meta&apos;s popup window, you will log in with Facebook, create or select your <strong>Meta Business Portfolio</strong>, create a <strong>WhatsApp Business Account (WABA)</strong>, verify your phone number via OTP, and set your Display Name.
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="wbc-glass rounded-2xl p-3.5">
-              <div className="font-bold">1. Facebook Business Login</div>
-              <div className="text-white/80 mt-0.5">Authorize your Business Portfolio</div>
+            <div className="wbc-glass rounded-2xl p-4 space-y-1">
+              <div className="font-bold">1. Meta Business Login</div>
+              <div className="text-white/80">
+                Log in with Facebook, accept terms &amp; create your Business Portfolio and WABA
+              </div>
             </div>
-            <div className="wbc-glass rounded-2xl p-3.5">
-              <div className="font-bold">2. Verify New Number</div>
-              <div className="text-white/80 mt-0.5">Receive SMS or Voice OTP from Meta</div>
+            <div className="wbc-glass rounded-2xl p-4 space-y-1">
+              <div className="font-bold">2. OTP &amp; Display Name</div>
+              <div className="text-white/80">
+                Enter your phone number, verify via SMS/Call OTP &amp; set your business name
+              </div>
             </div>
-            <div className="wbc-glass rounded-2xl p-3.5">
-              <div className="font-bold">3. Instant Activation</div>
-              <div className="text-white/80 mt-0.5">Auto-linked to your WabaChat Inbox</div>
+            <div className="wbc-glass rounded-2xl p-4 space-y-1">
+              <div className="font-bold">3. Instant Inbox Sync</div>
+              <div className="text-white/80">
+                Automatically registers Cloud API, activates webhooks &amp; unlocks Inbox
+              </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={handleEmbeddedSignup}
-              disabled={busy}
-              className="min-h-[48px] inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#111318] hover:bg-[#1e222e] text-white text-sm font-bold shadow-md cursor-pointer disabled:opacity-60"
+              onClick={handleConnectWhatsApp}
+              disabled={phase === 'opening_popup' || loadingConfig}
+              className="min-h-[48px] inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-[#111318] hover:bg-[#1e222e] text-white text-sm font-bold shadow-md cursor-pointer disabled:opacity-60 transition-colors"
             >
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Smartphone className="w-4 h-4" />}
+              {phase === 'opening_popup' || loadingConfig ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Smartphone className="w-4 h-4" />
+              )}
               <span>
-                {metaConfig.configId
-                  ? 'Continue with Meta WhatsApp Signup'
-                  : 'Register New Number with OTP'}
+                {phase === 'opening_popup'
+                  ? 'Waiting for Meta popup...'
+                  : 'Connect WhatsApp'}
               </span>
             </button>
 
+            <span className="text-xs text-white/85 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              Official Meta Embedded Signup — no manual API IDs needed
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Step 4: Backend Token Exchange & Setup Loading State */}
+      {phase === 'setting_up' && (
+        <div className="wbc-card p-8 sm:p-10 text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-full bg-[#eef0fd] dark:bg-indigo-950/60 text-[#555bd6] dark:text-indigo-300 flex items-center justify-center">
+            <Loader2 className="w-7 h-7 animate-spin" />
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+              Setting up your WhatsApp connection...
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Verifying your Meta authorization, registering your WhatsApp number on Cloud API, and activating real-time message delivery.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Step 5 (Success): Connected Status Card */}
+      {phase === 'connected' && justConnected && (
+        <div className="wbc-card p-6 sm:p-8 border-emerald-200 dark:border-emerald-900/60 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold uppercase tracking-wide mb-1">
+                  Connected
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  {justConnected.business_name || 'WhatsApp Business Account'}
+                </h3>
+                <p className="text-sm font-mono-num text-slate-600 dark:text-slate-300 mt-0.5">
+                  {justConnected.display_phone || justConnected.phone_number_id}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {onOpenInbox && (
+                <button
+                  type="button"
+                  onClick={onOpenInbox}
+                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1f232e] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Open Inbox</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setJustConnected(null);
+                  setPhase('idle');
+                }}
+                className="min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Connect Another Number
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+            <div className="rounded-2xl bg-[#f6f7fb] dark:bg-slate-900 px-4 py-3">
+              <div className="text-slate-500 dark:text-slate-400">WABA ID</div>
+              <div className="font-mono-num font-bold text-slate-900 dark:text-white mt-0.5">
+                {justConnected.waba_id}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-[#f6f7fb] dark:bg-slate-900 px-4 py-3">
+              <div className="text-slate-500 dark:text-slate-400">Phone Number ID</div>
+              <div className="font-mono-num font-bold text-slate-900 dark:text-white mt-0.5">
+                {justConnected.phone_number_id}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Step 5 (Error): Clear Error Message & Retry */}
+      {phase === 'error' && (
+        <div className="wbc-card p-6 sm:p-7 border-rose-200 dark:border-rose-900/60 space-y-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <AlertCircle className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                WhatsApp connection was not completed
+              </h3>
+              <p className="text-sm text-rose-700 dark:text-rose-300 leading-relaxed">
+                {errorMessage}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => setMode('register')}
-              className="min-h-[48px] px-5 py-3 rounded-2xl wbc-glass text-white text-xs font-semibold hover:bg-white/30 cursor-pointer"
+              onClick={handleConnectWhatsApp}
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-[#1f232e] dark:bg-[#6e73e8] text-white text-sm font-semibold cursor-pointer"
             >
-              Manual OTP Wizard
+              <RefreshCw className="w-4 h-4" />
+              <span>Retry Connect WhatsApp</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMessage('');
+                setPhase('idle');
+              }}
+              className="min-h-[44px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Back
             </button>
           </div>
         </div>
       )}
 
-      {/* Mode 2: Guided New Number Registration (SMS/Voice OTP + 6-digit PIN) */}
-      {mode === 'register' && (
-        <div className="wbc-card p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Register New WhatsApp Business Number
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Step {regStep} of 3 · {regStep === 1 ? 'Number details & OTP' : regStep === 2 ? 'Verify OTP code' : 'Set security PIN & Go live'}
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {[1, 2, 3].map((stepNum) => (
-                <span
-                  key={stepNum}
-                  className={`w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center font-mono-num ${
-                    regStep >= stepNum
-                      ? 'bg-[#111318] text-white dark:bg-[#6e73e8]'
-                      : 'bg-slate-100 text-slate-400 dark:bg-slate-800'
-                  }`}
-                >
-                  {stepNum}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {regStep === 1 && (
-            <form onSubmit={handleRegStart} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    Business Display Name
-                  </label>
-                  <input
-                    value={regName}
-                    onChange={(e) => setRegName(e.target.value)}
-                    placeholder="e.g. Acme Store Support"
-                    required
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    OTP Verification Method
-                  </label>
-                  <select
-                    value={regMethod}
-                    onChange={(e) => setRegMethod(e.target.value as 'SMS' | 'VOICE')}
-                    className={inputCls}
-                  >
-                    <option value="SMS">SMS Text Message</option>
-                    <option value="VOICE">Voice Phone Call</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    Country Code
-                  </label>
-                  <input
-                    value={regCc}
-                    onChange={(e) => setRegCc(e.target.value)}
-                    placeholder="91"
-                    required
-                    className={`${inputCls} font-mono-num`}
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    New Phone Number (not on personal WhatsApp)
-                  </label>
-                  <input
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value)}
-                    placeholder="9876543210"
-                    required
-                    className={`${inputCls} font-mono-num`}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  value={regWabaId}
-                  onChange={(e) => setRegWabaId(e.target.value)}
-                  placeholder="Meta WABA ID"
-                  required
-                  className={`${inputCls} font-mono-num`}
-                />
-                <input
-                  type="password"
-                  value={regToken}
-                  onChange={(e) => setRegToken(e.target.value)}
-                  placeholder="Meta System User Token"
-                  required
-                  className={inputCls}
-                />
-              </div>
-
-              <button type="submit" disabled={busy} className={primaryBtnCls}>
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Phone className="w-4 h-4" />}
-                <span>Add Number &amp; Send OTP</span>
-              </button>
-            </form>
-          )}
-
-          {regStep === 2 && (
-            <form onSubmit={handleRegVerify} className="space-y-4">
-              <div className="p-4 rounded-2xl bg-[#f6f7fb] dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-300">
-                Enter the 6-digit verification code Meta sent to{' '}
-                <strong className="font-mono-num">{regDisplayPhone}</strong>.
-              </div>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={regOtp}
-                onChange={(e) => setRegOtp(e.target.value)}
-                placeholder="6-digit OTP code"
-                required
-                className={`${inputCls} font-mono-num tracking-widest`}
-              />
-              <div className="flex items-center gap-3">
-                <button type="submit" disabled={busy} className={primaryBtnCls}>
-                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
-                  <span>Verify OTP Code</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRegStep(1)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
-                >
-                  Back
-                </button>
-              </div>
-            </form>
-          )}
-
-          {regStep === 3 && (
-            <form onSubmit={handleRegActivate} className="space-y-4">
-              <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-sm text-emerald-800 dark:text-emerald-200 flex items-center gap-2.5">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>
-                  {regDisplayPhone} is verified! Set a 6-digit two-step PIN to activate Cloud API messaging.
-                </span>
-              </div>
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={regPin}
-                onChange={(e) => setRegPin(e.target.value)}
-                placeholder="6-digit Security PIN (e.g. 123456)"
-                required
-                className={`${inputCls} font-mono-num tracking-widest`}
-              />
-              <button type="submit" disabled={busy} className={primaryBtnCls}>
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                <span>Activate WhatsApp Number</span>
-              </button>
-            </form>
-          )}
-        </div>
-      )}
-
-      {/* Mode 3: Direct API Link */}
-      {mode === 'existing' && (
-        <form onSubmit={handleConnectExisting} className="wbc-card p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Link Existing WhatsApp Business API Number
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              value={wabaId}
-              onChange={(e) => setWabaId(e.target.value)}
-              placeholder="WhatsApp Business Account ID (WABA ID)"
-              required
-              className={`${inputCls} font-mono-num`}
-            />
-            <input
-              value={phoneNumberId}
-              onChange={(e) => setPhoneNumberId(e.target.value)}
-              placeholder="Phone Number ID"
-              required
-              className={`${inputCls} font-mono-num`}
-            />
-          </div>
-          <input
-            type="password"
-            value={waToken}
-            onChange={(e) => setWaToken(e.target.value)}
-            placeholder="System User Permanent Access Token"
-            required
-            className={inputCls}
-          />
-          <button type="submit" disabled={busy} className={primaryBtnCls}>
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>Verify &amp; Connect Number</span>
-          </button>
-        </form>
-      )}
-
-      {/* Connected Numbers List */}
+      {/* Connected WhatsApp Numbers List */}
       <div className="space-y-2">
         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
           Your Connected WhatsApp Numbers
@@ -587,18 +345,18 @@ export function WhatsAppOnboardingView({
             </div>
           ) : accounts.length === 0 ? (
             <div className="p-6 text-sm text-slate-500 dark:text-slate-400">
-              No WhatsApp number connected yet. Register or connect a number above to start messaging customers.
+              No WhatsApp number connected yet. Click <strong>Connect WhatsApp</strong> above to create your WABA and verify your number inside Meta&apos;s popup.
             </div>
           ) : (
             accounts.map((acc) => (
-              <div key={acc.id} className="p-5 flex items-center justify-between gap-4 text-sm">
+              <div key={acc.id} className="p-5 flex flex-wrap items-center justify-between gap-4 text-sm">
                 <div>
                   <div className="font-bold text-slate-900 dark:text-slate-100">
                     {acc.business_name || 'WhatsApp Business'} ·{' '}
                     <span className="font-mono-num">{acc.display_phone || acc.phone_number_id}</span>
                   </div>
                   <div className="text-xs font-mono-num text-slate-500 mt-0.5">
-                    Phone ID {acc.phone_number_id}
+                    WABA {acc.waba_id} · Phone ID {acc.phone_number_id}
                   </div>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-xs font-bold text-emerald-600 dark:text-emerald-400 capitalize">

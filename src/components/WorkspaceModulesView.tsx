@@ -400,12 +400,12 @@ export function WorkspaceModulesView({
                 </div>
                 <div className="text-left">
                   <div className="text-sm font-bold text-slate-900 dark:text-white">
-                    {hubCounts.waConnected > 0 ? 'Manage WhatsApp Numbers' : 'Register WhatsApp Number'}
+                    {hubCounts.waConnected > 0 ? 'Manage WhatsApp Numbers' : 'Connect WhatsApp'}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {hubCounts.waConnected > 0
                       ? `${hubCounts.waConnected} WhatsApp number active`
-                      : 'Register new number via OTP or 1-Click Meta Signup'}
+                      : 'Create Business Portfolio, WABA & verify phone in Meta popup'}
                   </div>
                 </div>
               </div>
@@ -1578,6 +1578,7 @@ function ModuleDetailWorkspace({
               profile={profile}
               onToast={onToast}
               onConnected={loadModuleData}
+              onOpenInbox={() => onGoToTab('Inbox')}
             />
           )}
 
