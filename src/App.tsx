@@ -9,7 +9,7 @@ import { SchemaSetupView } from './components/SchemaSetupView';
 import { SupportChatView } from './components/SupportChatView';
 import { TermsView } from './components/TermsView';
 import { WorkspaceModulesView } from './components/WorkspaceModulesView';
-import { apiGet } from './lib/api';
+import { apiGet, apiPost } from './lib/api';
 import { PLANS, WABACHAT_LOGO, type PlanId } from './lib/constants';
 import { initOptionalAnalytics, subscribeForegroundPush } from './lib/firebaseMessaging';
 import { supabase } from './lib/supabase';
@@ -103,7 +103,7 @@ export default function App() {
       .from('profiles')
       .select('*')
       .eq('id', session.user.id)
-      .single();
+      .maybeSingle();
 
     if (error) {
       if (error.code === 'PGRST205' || error.message?.includes('schema cache')) {
@@ -115,7 +115,19 @@ export default function App() {
       return;
     }
 
-    const userProfile = p as Profile;
+    let resolvedProfile = p as Profile | null;
+    if (!resolvedProfile) {
+      try {
+        const res = await apiPost<{ profile: Profile }>('/api/auth/ensure-profile', {});
+        resolvedProfile = res.profile;
+      } catch {
+        setProfile(null);
+        setBooting(false);
+        return;
+      }
+    }
+
+    const userProfile = resolvedProfile;
     setProfile(userProfile);
 
     supabase
@@ -149,7 +161,9 @@ export default function App() {
     const {
       data: { subscription: authSub },
     } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
+      if (event === 'SIGNED_IN') {
+        boot();
+      } else if (event === 'SIGNED_OUT') {
         setProfile(null);
         setTab('');
       }
@@ -336,4 +350,4 @@ export default function App() {
       )}
     </div>
   );
-}
+      }
