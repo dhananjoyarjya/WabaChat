@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
+  CheckCircle2,
   ChevronRight,
   Crown,
   Loader2,
@@ -8,11 +9,12 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  XCircle,
 } from 'lucide-react';
-import { apiPost } from '../lib/api';
+import { apiGet, apiPost } from '../lib/api';
 import { PLANS, type PlanId } from '../lib/constants';
 import { supabase } from '../lib/supabase';
-import type { EmployeePresence, Profile } from '../types';
+import type { EmployeePresence, HealthStatus, Profile } from '../types';
 import { PlanBadge } from './PlanBadge';
 
 interface AdminPortalViewProps {
@@ -40,6 +42,11 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
   const [customDays, setCustomDays] = useState('30');
   const [customGb, setCustomGb] = useState('');
   const [savingPlan, setSavingPlan] = useState(false);
+  const [metaReady, setMetaReady] = useState<{
+    metaApp: boolean;
+    metaConfig: boolean;
+    graphApiVersion: string;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -72,6 +79,18 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
 
   useEffect(() => {
     loadData();
+    Promise.all([
+      apiGet<HealthStatus>('/api/health').catch(() => null),
+      apiGet<{ appId: string; configId: string; graphApiVersion: string }>('/api/whatsapp/meta-config').catch(() => null),
+    ]).then(([health, meta]) => {
+      if (health || meta) {
+        setMetaReady({
+          metaApp: Boolean(health?.integrations?.metaApp && meta?.appId),
+          metaConfig: Boolean(meta?.configId),
+          graphApiVersion: meta?.graphApiVersion || 'v21.0',
+        });
+      }
+    });
   }, [loadData]);
 
   async function handleLookup(e: FormEvent) {
@@ -243,6 +262,40 @@ export function AdminPortalView({ activeTab, onToast, onGoToTab }: AdminPortalVi
           </button>
         </div>
       </section>
+
+      {metaReady && (
+        <div className="wbc-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="space-y-1">
+            <div className="font-bold text-slate-900 dark:text-white">
+              WhatsApp Embedded Signup Server Readiness ({metaReady.graphApiVersion})
+            </div>
+            <div className="text-slate-500 dark:text-slate-400">
+              Domain to allow in Meta App Dashboard:{' '}
+              <span className="font-mono-num text-slate-700 dark:text-slate-200">
+                {typeof window !== 'undefined' ? window.location.origin : ''}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200">
+              {metaReady.metaApp ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              ) : (
+                <XCircle className="w-4 h-4 text-rose-500" />
+              )}
+              META_APP_ID / SECRET
+            </span>
+            <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200">
+              {metaReady.metaConfig ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              ) : (
+                <XCircle className="w-4 h-4 text-rose-500" />
+              )}
+              META_CONFIG_ID
+            </span>
+          </div>
+        </div>
+      )}
 
       {activeTab === 'Customers' && (
         <div className="space-y-2">

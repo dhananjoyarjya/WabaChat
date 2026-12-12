@@ -233,6 +233,17 @@ export function WhatsAppOnboardingView({
               </span>
             </button>
 
+            {typeof window !== 'undefined' && window.self !== window.top && (
+              <a
+                href={window.location.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[48px] inline-flex items-center gap-2 px-5 py-3 rounded-2xl wbc-glass text-white text-xs font-semibold hover:bg-white/30 transition-colors"
+              >
+                Open in Full Tab
+              </a>
+            )}
+
             <span className="text-xs text-white/85 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 shrink-0" />
               Official Meta Embedded Signup — no manual API IDs needed

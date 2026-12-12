@@ -3,9 +3,9 @@
  *
  * Follows Meta's official Embedded Signup v3 sequence:
  * 1. Dynamically load Meta JS SDK (`https://connect.facebook.net/en_US/sdk.js`)
- * 2. Initialize with `appId` and `version` (e.g., "v21.0")
+ * 2. Initialize with `appId`, `cookie: true`, `xfbml: true`, and `version` (e.g., "v21.0")
  * 3. Attach `window` message listener for `WA_EMBEDDED_SIGNUP` events (`FINISH`, `CANCEL`, `ERROR`)
- * 4. Launch `FB.login()` with `config_id`, `response_type: 'code'`, `override_default_response_type: true`
+ * 4. Launch `FB.login()` synchronously in click gesture with `config_id`, `response_type: 'code'`, `override_default_response_type: true`
  * 5. Return captured authorization `code`, `waba_id`, `phone_number_id`, and `business_id`
  */
 
@@ -43,10 +43,16 @@ let loadedVersion = '';
 
 export function loadMetaSdk(appId: string, version = 'v21.0'): Promise<boolean> {
   return new Promise((resolve) => {
+    if (!appId) {
+      resolve(false);
+      return;
+    }
+
     if (window.FB) {
       if (loadedAppId !== appId || loadedVersion !== version) {
         window.FB.init({
           appId,
+          cookie: true,
           autoLogAppEvents: true,
           xfbml: true,
           version,
@@ -61,6 +67,7 @@ export function loadMetaSdk(appId: string, version = 'v21.0'): Promise<boolean> 
     window.fbAsyncInit = () => {
       window.FB?.init({
         appId,
+        cookie: true,
         autoLogAppEvents: true,
         xfbml: true,
         version,
@@ -72,12 +79,12 @@ export function loadMetaSdk(appId: string, version = 'v21.0'): Promise<boolean> 
 
     const existing = document.getElementById('facebook-jssdk');
     if (existing) {
-      // Wait briefly if script tag is already loading
       const timer = setInterval(() => {
         if (window.FB) {
           clearInterval(timer);
           window.FB.init({
             appId,
+            cookie: true,
             autoLogAppEvents: true,
             xfbml: true,
             version,
@@ -89,7 +96,10 @@ export function loadMetaSdk(appId: string, version = 'v21.0'): Promise<boolean> 
       }, 150);
       setTimeout(() => {
         clearInterval(timer);
-        if (!window.FB) resolve(false);
+        if (!window.FB) {
+          existing.remove();
+          resolve(false);
+        }
       }, 8000);
       return;
     }
@@ -100,7 +110,10 @@ export function loadMetaSdk(appId: string, version = 'v21.0'): Promise<boolean> 
     js.defer = true;
     js.crossOrigin = 'anonymous';
     js.src = 'https://connect.facebook.net/en_US/sdk.js';
-    js.onerror = () => resolve(false);
+    js.onerror = () => {
+      js.remove();
+      resolve(false);
+    };
     document.body.appendChild(js);
   });
 }
@@ -125,6 +138,7 @@ export function launchMetaEmbeddedSignup(
       if (loadedAppId !== config.appId || loadedVersion !== version) {
         window.FB.init({
           appId: config.appId,
+          cookie: true,
           autoLogAppEvents: true,
           xfbml: true,
           version,
@@ -138,6 +152,7 @@ export function launchMetaEmbeddedSignup(
       let businessId = '';
       let cancelStep = '';
       let popupError = '';
+      const openedAt = Date.now();
 
       const messageHandler = (event: MessageEvent) => {
         if (
@@ -177,6 +192,7 @@ export function launchMetaEmbeddedSignup(
       window.FB.login(
         (response) => {
           const code = response.authResponse?.code;
+          const elapsedMs = Date.now() - openedAt;
 
           setTimeout(() => {
             window.removeEventListener('message', messageHandler);
@@ -190,6 +206,14 @@ export function launchMetaEmbeddedSignup(
                 reject(
                   new Error(
                     `Meta WhatsApp setup was cancelled at step "${cancelStep.replace(/_/g, ' ')}". Please try again.`
+                  )
+                );
+                return;
+              }
+              if (elapsedMs < 600) {
+                reject(
+                  new Error(
+                    'Meta popup could not open here. Please allow popups in your browser (or open this app in a full browser tab) and ensure this domain is allowed in Meta Facebook Login settings.'
                   )
                 );
                 return;
@@ -217,14 +241,13 @@ export function launchMetaEmbeddedSignup(
           override_default_response_type: true,
           extras: {
             setup: {},
-            featureType: '',
             sessionInfoVersion: '3',
           },
         }
       );
     });
 
-  // If SDK is already loaded, call FB.login synchronously inside the user tap gesture (critical for Android Chrome / iOS Safari)
+  // Preserve synchronous tap gesture on mobile Chrome / Safari when SDK is preloaded
   if (window.FB) {
     return invokeLogin();
   }
