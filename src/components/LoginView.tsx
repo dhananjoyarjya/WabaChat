@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, KeyRound, Loader2, Mail, ShieldCheck } from 'lucide-react';
-import { WABACHAT_LOGO } from '../lib/constants';
 import { supabase } from '../lib/supabase';
 
 interface LoginViewProps {
@@ -120,24 +119,14 @@ export function LoginView({ onSuccess }: LoginViewProps) {
   return (
     <div className="min-h-screen wbc-page-wash flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md space-y-6">
-        {/* Centered WabaChat Brand Header Matching Reference Sign In */}
-        <div className="flex flex-col items-center text-center space-y-2.5">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6] p-1 shadow-[0_12px_28px_-8px_rgba(109,40,217,0.45)] flex items-center justify-center">
-            <img
-              src={WABACHAT_LOGO}
-              alt="WabaChat logo"
-              referrerPolicy="no-referrer"
-              className="w-full h-full rounded-full object-cover"
-            />
-          </div>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#18132a] dark:text-white">
-              WabaChat
-            </h1>
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
-              WhatsApp Business Automation
-            </p>
-          </div>
+        {/* Centered Text-Only WabaChat Brand Header */}
+        <div className="flex flex-col items-center text-center space-y-1">
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#18132a] dark:text-white">
+            WabaChat
+          </h1>
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            WhatsApp Business Automation
+          </p>
         </div>
 
         {/* Floating White Sign In Card */}

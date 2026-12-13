@@ -679,7 +679,7 @@ export function CustomerInboxView({
                 />
               ) : templates.length === 0 ? (
                 <div className="p-3.5 rounded-2xl bg-[#faf8ff] dark:bg-[#1e1a36] text-xs text-slate-500">
-                  No templates saved yet. Create one in Home → Templates or send a Text Message.
+                  No templates saved yet. Create one in ⋮ Menu → Templates or send a Text Message.
                 </div>
               ) : (
                 <select

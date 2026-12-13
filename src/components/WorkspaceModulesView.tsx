@@ -102,7 +102,7 @@ export function WorkspaceModulesView({
 
   useEffect(() => {
     if (requestedModule) {
-      setActiveModule(requestedModule);
+      setActiveModule(requestedModule === '__HUB__' ? null : requestedModule);
       onClearRequestedModule?.();
     }
   }, [requestedModule, onClearRequestedModule]);
