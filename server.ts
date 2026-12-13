@@ -12,6 +12,7 @@ import {
   fetchLiveMetaAccountStatus,
   getMetaEnvConfig,
 } from './server/metaWhatsApp.ts';
+import { createQuickRepliesRouter } from './server/quickReplies.ts';
 import {
   getSupabaseAdmin,
   getSupabaseForToken,
@@ -236,6 +237,15 @@ async function startServer() {
 
   app.get('/api/setup/migration.sql', (_req, res) => {
     const sqlPath = path.resolve(__dirname, 'supabase/migrations/001_wabachat_schema.sql');
+    if (!fs.existsSync(sqlPath)) {
+      res.status(404).send('-- Migration file not found');
+      return;
+    }
+    res.type('text/plain').send(fs.readFileSync(sqlPath, 'utf8'));
+  });
+
+  app.get('/api/setup/quick-replies.sql', (_req, res) => {
+    const sqlPath = path.resolve(__dirname, 'supabase/migrations/002_quick_replies.sql');
     if (!fs.existsSync(sqlPath)) {
       res.status(404).send('-- Migration file not found');
       return;
@@ -1626,6 +1636,9 @@ async function startServer() {
 
     res.json({ ok: true, ...result });
   });
+
+  // 7. Quick Replies & Media Management Router
+  app.use('/api', createQuickRepliesRouter(requireUser));
 
   // Vite / Static Frontend Serving
   if (process.env.NODE_ENV !== 'production') {

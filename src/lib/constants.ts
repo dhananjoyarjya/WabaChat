@@ -134,6 +134,7 @@ export const WORKSPACE_MODULES: WorkspaceModule[] = [
   { id: 'Contacts', name: 'Contacts', category: 'Messaging', subtitle: 'Opted-in customer directory' },
   { id: 'Campaigns', name: 'Campaigns', category: 'Messaging', subtitle: 'Broadcast template runs' },
   { id: 'Templates', name: 'Templates', category: 'Messaging', subtitle: 'Meta approved message templates' },
+  { id: 'Quick Replies', name: 'Quick Replies', category: 'Messaging', subtitle: 'Saved shortcuts & media replies' },
   { id: 'Automation', name: 'Automation', category: 'Automation', subtitle: 'Keyword auto-responders' },
   { id: 'Chatbot Builder', name: 'Chatbot Builder', category: 'Automation', subtitle: 'Interactive bot replies' },
   { id: 'Workflow Builder', name: 'Workflow Builder', category: 'Automation', subtitle: 'Multi-step event triggers' },
@@ -153,4 +154,5 @@ export const WORKSPACE_MODULES: WorkspaceModule[] = [
   { id: 'Voice / Calling', name: 'Voice / Calling', category: 'Messaging', subtitle: 'WhatsApp Business calling' },
   { id: 'Notifications', name: 'Notifications', category: 'Platform', subtitle: 'Browser push alerts' },
   { id: 'Security', name: 'Privacy & Data', category: 'Platform', subtitle: 'Data retention & compliance' },
+  { id: 'Settings', name: 'Settings', category: 'Platform', subtitle: 'Quick Replies, WhatsApp & workspace settings' },
 ];

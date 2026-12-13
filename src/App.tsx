@@ -30,7 +30,7 @@ import { apiGet, apiPost } from './lib/api';
 import { PLANS, WORKSPACE_MODULES, type PlanId } from './lib/constants';
 import { initOptionalAnalytics, subscribeForegroundPush } from './lib/firebaseMessaging';
 import { supabase } from './lib/supabase';
-import type { HealthStatus, Profile, StorageState, Subscription } from './types';
+import type { HealthStatus, Profile, QuickReply, StorageState, Subscription } from './types';
 
 function NavIcon({ name, active }: { name: string; active: boolean }) {
   const cls = `w-4 h-4 shrink-0 ${active ? 'stroke-[2.3]' : 'stroke-[1.9]'}`;
@@ -88,6 +88,7 @@ export default function App() {
 
   const [tab, setTab] = useState<string>('');
   const [requestedModule, setRequestedModule] = useState<string | null>(null);
+  const [pendingQuickReply, setPendingQuickReply] = useState<QuickReply | null>(null);
   const [upgradeSignal, setUpgradeSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -450,6 +451,12 @@ export default function App() {
                   setRequestedModule('WhatsApp Account');
                   setTab('Workspace');
                 }}
+                onOpenQuickReplies={() => {
+                  setRequestedModule('Quick Replies');
+                  setTab('Workspace');
+                }}
+                pendingQuickReply={pendingQuickReply}
+                onClearPendingQuickReply={() => setPendingQuickReply(null)}
               />
             )}
             {currentTab === 'Workspace' && (
@@ -459,6 +466,10 @@ export default function App() {
                 storage={storage}
                 onToast={showToast}
                 onGoToTab={setTab}
+                onUseQuickReply={(reply) => {
+                  setPendingQuickReply(reply);
+                  setTab('Inbox');
+                }}
                 requestedModule={requestedModule}
                 onClearRequestedModule={() => setRequestedModule(null)}
               />

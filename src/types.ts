@@ -71,3 +71,33 @@ export interface HealthStatus {
     fcmServer: boolean;
   };
 }
+
+export type QuickReplyMessageType = 'text' | 'image' | 'video' | 'document' | 'audio';
+
+export interface QuickReply {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  title: string;
+  shortcut: string;
+  message_content: string;
+  message_type: QuickReplyMessageType;
+  media_url: string | null;
+  media_object_key: string | null;
+  media_filename: string | null;
+  media_mime_type: string | null;
+  media_size: number | null;
+  caption: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UploadedQuickReplyMedia {
+  message_type: Exclude<QuickReplyMessageType, 'text'>;
+  media_object_key: string;
+  media_url: string | null;
+  media_filename: string;
+  media_mime_type: string;
+  media_size: number;
+}
+

@@ -14,9 +14,11 @@ import {
   Megaphone,
   MessageCircle,
   MessageSquare,
+  MessageSquareText,
   Plus,
   Search,
   Send,
+  Settings as SettingsIcon,
   Shield,
   SlidersHorizontal,
   Smartphone,
@@ -28,7 +30,8 @@ import { apiPost } from '../lib/api';
 import { PLANS, WORKSPACE_MODULES, type PlanId } from '../lib/constants';
 import { enablePushNotifications } from '../lib/firebaseMessaging';
 import { supabase } from '../lib/supabase';
-import type { Profile, StorageState, Subscription } from '../types';
+import type { Profile, QuickReply, StorageState, Subscription } from '../types';
+import { QuickRepliesView } from './QuickRepliesView';
 import { WhatsAppOnboardingView } from './WhatsAppOnboardingView';
 
 interface WorkspaceModulesViewProps {
@@ -37,6 +40,7 @@ interface WorkspaceModulesViewProps {
   storage: StorageState;
   onToast: (msg: string) => void;
   onGoToTab: (tab: string) => void;
+  onUseQuickReply?: (reply: QuickReply) => void;
   requestedModule?: string | null;
   onClearRequestedModule?: () => void;
 }
@@ -91,6 +95,7 @@ export function WorkspaceModulesView({
   storage,
   onToast,
   onGoToTab,
+  onUseQuickReply,
   requestedModule,
   onClearRequestedModule,
 }: WorkspaceModulesViewProps) {
@@ -193,6 +198,8 @@ export function WorkspaceModulesView({
           setActiveModule(null);
           setInitialConvoId(null);
         }}
+        onSelectModule={setActiveModule}
+        onUseQuickReply={onUseQuickReply}
         onToast={onToast}
         onGoToTab={onGoToTab}
       />
@@ -269,6 +276,20 @@ export function WorkspaceModulesView({
       tone: 'bg-emerald-50 dark:bg-emerald-950/60 text-[#159950] dark:text-emerald-300',
       icon: <Smartphone className="w-5 h-5" />,
       onClick: () => setActiveModule('WhatsApp Account'),
+    },
+    {
+      label: 'Quick Replies',
+      sub: '/shortcuts',
+      tone: 'bg-violet-50 dark:bg-violet-950/60 text-[#7c3aed] dark:text-violet-300',
+      icon: <MessageSquareText className="w-5 h-5" />,
+      onClick: () => setActiveModule('Quick Replies'),
+    },
+    {
+      label: 'Settings',
+      sub: 'Preferences',
+      tone: 'bg-slate-100 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200',
+      icon: <SettingsIcon className="w-5 h-5" />,
+      onClick: () => setActiveModule('Settings'),
     },
   ];
 
@@ -377,8 +398,8 @@ export function WorkspaceModulesView({
         </div>
       )}
 
-      {/* 3x3 Reference Square Tile Grid for Primary Real Shortcuts */}
-      <div className="grid grid-cols-3 lg:grid-cols-9 gap-2.5 sm:gap-3">
+      {/* Quick Shortcut Tile Grid */}
+      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3">
         {quickTiles.map((tile) => (
           <button
             key={tile.label}
@@ -583,6 +604,8 @@ interface ModuleDetailProps {
   subscription: Subscription | null;
   storage: StorageState;
   onBack: () => void;
+  onSelectModule: (id: string) => void;
+  onUseQuickReply?: (reply: QuickReply) => void;
   onToast: (msg: string) => void;
   onGoToTab: (tab: string) => void;
 }
@@ -593,6 +616,8 @@ function ModuleDetailWorkspace({
   profile,
   storage,
   onBack,
+  onSelectModule,
+  onUseQuickReply,
   onToast,
   onGoToTab,
 }: ModuleDetailProps) {
@@ -1763,13 +1788,97 @@ function ModuleDetailWorkspace({
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 Your WhatsApp Business credentials, customer contacts, and message history are strictly isolated to your workspace account and protected with encryption at rest.
               </p>
-              <button
+                <button
                 type="button"
                 onClick={() => onGoToTab('Terms')}
                 className={primaryBtnCls}
               >
                 View Privacy &amp; Terms
               </button>
+            </div>
+          )}
+
+          {moduleId === 'Quick Replies' && (
+            <QuickRepliesView
+              profile={profile}
+              onToast={onToast}
+              onUseQuickReply={onUseQuickReply}
+            />
+          )}
+
+          {moduleId === 'Settings' && (
+            <div className="space-y-4">
+              <div className="wbc-card p-5 sm:p-6">
+                <h3 className="text-base font-extrabold text-[#18132a] dark:text-white">
+                  Workspace Settings
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Configure Quick Replies, connected WhatsApp Business numbers, notifications, and privacy.
+                </p>
+              </div>
+              <div className="wbc-card overflow-hidden divide-y divide-violet-100/70 dark:divide-violet-900/40">
+                {[
+                  {
+                    id: 'Quick Replies',
+                    title: 'Quick Replies',
+                    desc: 'Save frequently used messages, shortcuts, and media attachments',
+                    icon: <MessageSquareText className="w-5 h-5" />,
+                    tone: 'bg-[#f3eefe] dark:bg-violet-950/60 text-[#7c3aed] dark:text-violet-300',
+                  },
+                  {
+                    id: 'WhatsApp Account',
+                    title: 'WhatsApp Number (WABA)',
+                    desc: 'Connect and monitor your Meta WhatsApp Cloud API number',
+                    icon: <Smartphone className="w-5 h-5" />,
+                    tone: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300',
+                  },
+                  {
+                    id: 'Team',
+                    title: 'Team & Users',
+                    desc: 'Workspace owner and Shared Inbox access',
+                    icon: <Users className="w-5 h-5" />,
+                    tone: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300',
+                  },
+                  {
+                    id: 'Notifications',
+                    title: 'Notifications',
+                    desc: 'Manage browser push alerts for live WhatsApp replies',
+                    icon: <Bell className="w-5 h-5" />,
+                    tone: 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300',
+                  },
+                  {
+                    id: 'Security',
+                    title: 'Privacy & Security',
+                    desc: 'Workspace isolation, retention, and encrypted credentials',
+                    icon: <Shield className="w-5 h-5" />,
+                    tone: 'bg-slate-100 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200',
+                  },
+                ].map((row) => (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => onSelectModule(row.id)}
+                    className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-violet-50/50 dark:hover:bg-violet-950/30 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${row.tone}`}
+                      >
+                        {row.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#18132a] dark:text-white truncate">
+                          {row.title}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {row.desc}
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </>
