@@ -495,7 +495,7 @@ export function WhatsAppOnboardingView({
         </div>
       )}
 
-      {/* Step 5 (Error): Clear Error Message & Retry */}
+      {/* Step 5 (Error): Clear Error Message, Meta Diagnostics & Retry */}
       {phase === 'error' && (
         <div className="wbc-card p-6 sm:p-7 border-rose-200 dark:border-rose-900/60 space-y-4">
           <div className="flex items-start gap-3.5">
@@ -512,6 +512,43 @@ export function WhatsAppOnboardingView({
             </div>
           </div>
 
+          <div className="rounded-2xl bg-[#faf8ff] dark:bg-[#1e1a36] border border-violet-100 dark:border-violet-900/50 p-4 space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
+            <div className="font-bold text-[#18132a] dark:text-white">
+              If Facebook showed &ldquo;This Page Isn&apos;t Available&rdquo; or &ldquo;Sorry, something went wrong&rdquo;, check these Meta App settings:
+            </div>
+            <ul className="list-disc pl-4 space-y-1.5 leading-relaxed">
+              <li>
+                <strong>App Mode / User Role:</strong> Switch your Meta App to <strong>Live</strong> mode, or make sure the Facebook account logged into this browser is added as an Admin/Developer/Tester under <em>App Roles</em>.
+              </li>
+              <li>
+                <strong>Embedded Signup Config:</strong> In <em>Facebook Login for Business → Configurations</em>, confirm config <span className="font-mono-num font-semibold">{metaConfig?.configId || '—'}</span> uses the <strong>WhatsApp Embedded Signup</strong> variation with <code>whatsapp_business_management</code> and <code>whatsapp_business_messaging</code>.
+              </li>
+              <li>
+                <strong>Allowed JS SDK Domain &amp; Redirect URI:</strong> Add this exact domain in <em>Facebook Login for Business → Settings</em> and <em>App Settings → Basic</em>:
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <code className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#131022] border border-violet-200 dark:border-violet-800 font-mono text-[11px] text-[#18132a] dark:text-violet-200 break-all">
+                    {typeof window !== 'undefined' ? window.location.origin : ''}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== 'undefined' && navigator.clipboard) {
+                        navigator.clipboard.writeText(window.location.origin);
+                        onToast('Domain copied for Meta Dashboard.');
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-violet-100 dark:bg-violet-900/60 text-[#6d28d9] dark:text-violet-200 font-semibold hover:bg-violet-200 cursor-pointer"
+                  >
+                    Copy Domain
+                  </button>
+                </div>
+              </li>
+              <li>
+                <strong>Browser Cookies / Ad-Blockers:</strong> Disable popup/ad-blockers or clear <code>facebook.com</code> cookies on mobile Chrome if Facebook gets stuck on <code>connect/uiserver.php</code>.
+              </li>
+            </ul>
+          </div>
+
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -521,6 +558,16 @@ export function WhatsAppOnboardingView({
               <RefreshCw className="w-4 h-4" />
               <span>Retry Connect WhatsApp</span>
             </button>
+            {typeof window !== 'undefined' && window.self !== window.top && (
+              <a
+                href={window.location.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-violet-200 dark:border-violet-800 text-xs font-semibold text-[#6d28d9] dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+              >
+                Open in Full Tab
+              </a>
+            )}
             <button
               type="button"
               onClick={() => {
